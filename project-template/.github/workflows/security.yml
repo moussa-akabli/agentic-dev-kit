@@ -1,0 +1,82 @@
+name: Security — OSV Dependency Scan
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "15 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Évite un échec exit 128 d'osv-scanner sur un projet tout neuf sans lockfile
+  detect-lockfiles:
+    name: Detect Dependency Lockfiles
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      has_lockfiles: ${{ steps.check.outputs.has_lockfiles }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check for lockfiles
+        id: check
+        run: |
+          if [ -n "$(find . -maxdepth 4 \( \
+            -name 'pnpm-lock.yaml' -o -name 'package-lock.json' -o -name 'yarn.lock' -o -name 'bun.lock' -o -name 'bun.lockb' \
+            -o -name 'requirements*.txt' -o -name 'poetry.lock' -o -name 'uv.lock' -o -name 'Pipfile.lock' \
+            -o -name 'go.sum' -o -name 'Cargo.lock' -o -name 'Gemfile.lock' -o -name 'composer.lock' \
+            -o -name 'gradle.lockfile' -o -name 'pom.xml' -o -name 'Package.resolved' \
+          \) -not -path '*/node_modules/*' -not -path '*/.git/*' -print -quit)" ]; then
+            echo "has_lockfiles=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_lockfiles=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  osv-scan-scheduled:
+    name: OSV Scan (Main / Scheduled)
+    needs: detect-lockfiles
+    if: ${{ needs.detect-lockfiles.outputs.has_lockfiles == 'true' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      # Passer upload-sarif à true sur un dépôt public ou avec GitHub Advanced Security
+      upload-sarif: false
+      fail-on-vuln: true
+      scan-args: |-
+        --include-git-root
+        -r
+        ./
+
+  osv-scan-pr:
+    name: OSV Scan (Pull Request Diff)
+    needs: detect-lockfiles
+    if: ${{ needs.detect-lockfiles.outputs.has_lockfiles == 'true' && github.event_name == 'pull_request' }}
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      # Passer upload-sarif à true sur un dépôt public ou avec GitHub Advanced Security
+      upload-sarif: false
+      fail-on-vuln: true
+      scan-args: |-
+        --include-git-root
+        -r
+        ./

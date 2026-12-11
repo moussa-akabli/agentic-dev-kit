@@ -1,0 +1,26 @@
+# dependabot.yml — Mises à jour automatiques de sécurité et des GitHub Actions
+version: 2
+updates:
+  # Maintient les commit SHA des GitHub Actions à jour automatiquement
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "ci"
+
+  # Décommenter l'écosystème correspondant à ta stack :
+  # - package-ecosystem: "npm" # couvre pnpm, npm et yarn
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #     day: "monday"
+  #   open-pull-requests-limit: 5
+
+  # - package-ecosystem: "pip" # Python (requirements.txt, poetry, uv)
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #     day: "monday"
+  #   open-pull-requests-limit: 5
