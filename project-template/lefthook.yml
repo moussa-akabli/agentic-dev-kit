@@ -1,0 +1,76 @@
+# lefthook.yml — Garde-fous automatiques locaux (Git Hooks)
+
+pre-commit:
+  parallel: true
+  commands:
+    # 1. Bloque physiquement tout commit contenant une clé API / token / secret
+    gitleaks:
+      run: gitleaks git --pre-commit --redact --staged --verbose
+
+    # 2. Biome (auto-détecté si installé et configuré dans le projet)
+    biome:
+      glob: "*.{js,jsx,ts,tsx,json,css}"
+      run: |
+        if [ -x "./node_modules/.bin/biome" ] && { [ -f "biome.json" ] || [ -f "biome.jsonc" ]; }; then
+          ./node_modules/.bin/biome check --write --no-errors-on-unmatched {staged_files}
+        fi
+      stage_fixed: true
+
+    # 3. ESLint (auto-détecté uniquement si Biome n'est pas utilisé)
+    eslint:
+      glob: "*.{js,jsx,ts,tsx}"
+      run: |
+        if [ ! -f "biome.json" ] && [ ! -f "biome.jsonc" ] && [ -x "./node_modules/.bin/eslint" ]; then
+          ./node_modules/.bin/eslint --fix --max-warnings=0 {staged_files}
+        fi
+      stage_fixed: true
+
+    # 4. Ruff (auto-détecté sur les projets Python)
+    ruff:
+      glob: "*.py"
+      run: |
+        if command -v ruff >/dev/null 2>&1; then
+          ruff check --fix {staged_files} && ruff format {staged_files}
+        fi
+      stage_fixed: true
+
+commit-msg:
+  commands:
+    # Vérifie le format Conventional Commits
+    conventional-commit:
+      run: |
+        MSG=$(head -n1 "{1}")
+        echo "$MSG" | grep -qE "^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._-]+\))?!?: .+" || {
+          echo "❌ Message de commit invalide : '$MSG'"
+          echo "Format attendu : feat(auth): ajouter connexion Google"
+          exit 1
+        }
+
+pre-push:
+  commands:
+    # Interdit tout push direct sur main / master
+    no-direct-main-push:
+      run: |
+        BRANCH=$(git rev-parse --abbrev-ref HEAD)
+        if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then
+          echo "❌ Push direct interdit sur '$BRANCH'. Utilise une branche dédiée et ouvre une PR."
+          echo "   (Premier push initial uniquement : LEFTHOOK=0 git push -u origin main)"
+          exit 1
+        fi
+
+    # Typecheck & Tests auto-détectés (pnpm par défaut, fallback npm)
+    typecheck:
+      run: |
+        if [ -f "pnpm-lock.yaml" ]; then
+          pnpm run --if-present typecheck
+        elif [ -f "package.json" ]; then
+          npm run typecheck --if-present
+        fi
+
+    test:
+      run: |
+        if [ -f "pnpm-lock.yaml" ]; then
+          pnpm run --if-present test
+        elif [ -f "package.json" ]; then
+          npm test --if-present
+        fi
