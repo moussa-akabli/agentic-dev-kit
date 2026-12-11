@@ -31,6 +31,9 @@ check_tools() {
   if [ "$missing" -eq 1 ]; then
     echo "💡 Sur macOS : brew install gitleaks lefthook pnpm"
   fi
+  if ! command -v osv-scanner >/dev/null 2>&1; then
+    echo "ℹ️  Outil optionnel (audit CVE local) : osv-scanner (brew install osv-scanner)"
+  fi
 }
 
 cmd_global() {
@@ -67,10 +70,10 @@ cmd_init() {
 
   mkdir -p "$target/.agents" "$target/.github/workflows" "$target/docs"
 
-  # Met toujours à jour .agents/ (3 rules + 12 skills)
+  # Met toujours à jour .agents/ (3 rules + 13 skills)
   cp -R "$tpl/.agents/." "$target/.agents/"
   find "$target/.agents" -name ".DS_Store" -delete
-  echo "✅ .agents/ (3 rules + 12 skills) copié dans $target"
+  echo "✅ .agents/ (3 rules + 13 skills) copié dans $target"
 
   # Ne jamais écraser les fichiers déjà personnalisés dans le projet
   copy_if_missing() {
@@ -88,7 +91,9 @@ cmd_init() {
   copy_if_missing "$tpl/AGENTS.md" "$target/AGENTS.md" "AGENTS.md"
   copy_if_missing "$tpl/docs/DECISIONS.md" "$target/docs/DECISIONS.md" "docs/DECISIONS.md"
   copy_if_missing "$tpl/lefthook.yml" "$target/lefthook.yml" "lefthook.yml"
+  copy_if_missing "$tpl/.github/dependabot.yml" "$target/.github/dependabot.yml" ".github/dependabot.yml"
   copy_if_missing "$tpl/.github/workflows/ci.yml" "$target/.github/workflows/ci.yml" ".github/workflows/ci.yml"
+  copy_if_missing "$tpl/.github/workflows/security.yml" "$target/.github/workflows/security.yml" ".github/workflows/security.yml"
 
   # Active les hooks Git automatiquement si le projet est un repo Git et lefthook est présent
   if [ -d "$target/.git" ] && command -v lefthook >/dev/null 2>&1; then
@@ -101,8 +106,8 @@ cmd_init() {
   check_tools
   echo ""
   echo "🚀 Prochaines étapes dans $target :"
-  echo "   1. Personnalise AGENTS.md et docs/DECISIONS.md"
-  echo "   2. Ouvre le projet dans Antigravity et tape /skills pour vérifier les 12 skills"
+  echo "   1. Personnalise AGENTS.md, docs/DECISIONS.md et .github/dependabot.yml"
+  echo "   2. Ouvre le projet dans Antigravity et tape /skills pour vérifier les 13 skills"
 }
 
 cmd_check() {
@@ -117,10 +122,13 @@ cmd_check() {
     "global-gemini/AGENTS.md" \
     "global-gemini/config/rules/agent-discipline.md" \
     "global-gemini/config/rules/git-github.md" \
+    "global-gemini/config/rules/supply-chain-safety.md" \
     "project-template/AGENTS.md" \
     "project-template/lefthook.yml" \
     "project-template/docs/DECISIONS.md" \
-    "project-template/.github/workflows/ci.yml"; do
+    "project-template/.github/dependabot.yml" \
+    "project-template/.github/workflows/ci.yml" \
+    "project-template/.github/workflows/security.yml"; do
     if [ ! -f "$REPO_ROOT/$path" ]; then
       echo "❌ Fichier manquant : $path"
       errors=1
@@ -136,7 +144,7 @@ cmd_check() {
     errors=1
   fi
 
-  # 3. Frontmatter name: dans tous les SKILL.md
+  # 3. Frontmatter name: présent et cohérent avec le dossier parent dans tous les SKILL.md
   local bad_skills
   bad_skills="$(find "$REPO_ROOT" -name "SKILL.md" -exec grep -L "^name:" {} + || true)"
   if [ -n "$bad_skills" ]; then
@@ -144,17 +152,27 @@ cmd_check() {
     echo "$bad_skills"
     errors=1
   fi
+  local skill_file parent_dir declared_name
+  for skill_file in "$REPO_ROOT/project-template/.agents/skills"/*/SKILL.md; do
+    [ -f "$skill_file" ] || continue
+    parent_dir="$(basename "$(dirname "$skill_file")")"
+    declared_name="$(grep -m1 "^name:" "$skill_file" | sed 's/^name:[[:space:]]*//' | tr -d '\r"'\''' | sed 's/[[:space:]]*$//')"
+    if [ "$declared_name" != "$parent_dir" ]; then
+      echo "❌ Nom de skill incohérent dans $skill_file : '$declared_name' (attendu : '$parent_dir')"
+      errors=1
+    fi
+  done
 
-  # 4. Compteurs attendus (5 rules, 12 skills)
+  # 4. Compteurs attendus (6 rules, 13 skills)
   local rule_count skill_count
   rule_count="$(find "$REPO_ROOT" -path "*/rules/*.md" | wc -l | tr -d ' ')"
   skill_count="$(find "$REPO_ROOT/project-template/.agents/skills" -mindepth 2 -maxdepth 2 -name "SKILL.md" | wc -l | tr -d ' ')"
-  if [ "$rule_count" -ne 5 ]; then
-    echo "❌ Nombre de rules inattendu : $rule_count (attendu : 5)"
+  if [ "$rule_count" -ne 6 ]; then
+    echo "❌ Nombre de rules inattendu : $rule_count (attendu : 6)"
     errors=1
   fi
-  if [ "$skill_count" -ne 12 ]; then
-    echo "❌ Nombre de skills inattendu : $skill_count (attendu : 12)"
+  if [ "$skill_count" -ne 13 ]; then
+    echo "❌ Nombre de skills inattendu : $skill_count (attendu : 13)"
     errors=1
   fi
 
@@ -169,7 +187,7 @@ cmd_check() {
   fi
 
   if [ "$errors" -eq 0 ]; then
-    echo "✅ Tout est 100 % valide (5 rules, 12 skills) !"
+    echo "✅ Tout est 100 % valide (6 rules, 13 skills) !"
   else
     exit 1
   fi

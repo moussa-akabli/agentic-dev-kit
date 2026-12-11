@@ -52,10 +52,15 @@ Pour chaque problème détecté, indique :
 - **Base de données** : repère les requêtes **N+1**, les colonnes filtrées/jointes/triées sans **Database Indexing**, l'absence de **pagination / `LIMIT`** sur les listes, et vérifie la gestion du **Connection Pooling** (critique en environnement serverless).
 - **Caching pragmatique** : ne propose du cache (HTTP headers ou cache léger) que sur des lectures lentes ou coûteuses clairement identifiées, avec une règle d'invalidation simple.
 
-### 4. Production Readiness & Observabilité (Priorité P1/P2)
+### 4. Supply Chain, Lockfiles & CVE Actives (Priorité P0/P1)
+- **Lockfile commité obligatoire** : vérifie qu'un lockfile à jour (`pnpm-lock.yaml`, `package-lock.json`, `uv.lock`, `poetry.lock`, `go.sum`, `Cargo.lock`) est bien versionné (sans lockfile, les scanners retournent de faux négatifs).
+- **Scan déterministe des dépendances** : lance `osv-scanner -r ./` (ou à défaut `pnpm audit` / `pip-audit`) pour inspecter les dépendances directes et transitives contre les bases CVE officielles.
+- **Advisories récents & Reachability** : complète par une vérification web ciblée sur les advisories officiels récents (GHSA / NVD) des frameworks et briques critiques du repo (Next.js, React, Auth, ORM, FastAPI...), puis vérifie si la fonction vulnérable est réellement appelée (*reachability*) avant de proposer une mise à jour ciblée.
+- **GitHub Actions & Extensions** : vérifie l'épinglage par commit SHA des workflows CI critiques et le suivi via `.github/dependabot.yml`.
+
+### 5. Production Readiness & Observabilité (Priorité P1/P2)
 - **Variables d'environnement** : validation fail-fast des variables requises au démarrage + fichier `.env.example` à jour.
 - **Observabilité** : logs structurés propres sans fuite de secrets/PII, nettoyage des `console.log` de debug sensibles, endpoint `/health` si pertinent, et hook propre pour un suivi d'erreurs (type Sentry).
-- **Hygiène & Dépendances** : vérifie les vulnérabilités connues des paquets (`npm audit` ou équivalent) sans faire de mises à jour majeures cassantes.
 - **Backups / Disaster Recovery** : rappelle dans la section « Actions côté Infra » les vérifications à faire (sauvegardes automatiques BDD, limites de budget API/cloud).
 
 ---
