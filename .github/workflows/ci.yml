@@ -1,0 +1,109 @@
+name: Kit CI — Self-Check & E2E Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-kit:
+    name: Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Bash syntax & kit integrity checks
+        run: |
+          bash -n scripts/setup.sh
+          ./scripts/setup.sh check
+          LC_ALL=C ./scripts/setup.sh check
+
+      - name: E2E tests (profiles, multi-harness bridges, manifest cleanup, global flags)
+        run: |
+          set -euo pipefail
+          WORK_DIR="$(mktemp -d)"
+          trap 'rm -rf "$WORK_DIR"' EXIT
+
+          # 1. Full profile + --target all
+          mkdir -p "$WORK_DIR/full"
+          ./scripts/setup.sh init "$WORK_DIR/full" --target all
+          test "$(ls -1 "$WORK_DIR/full/.agents/skills" | wc -l | tr -d ' ')" -eq 13
+          test "$(ls -1 "$WORK_DIR/full/.agents/rules" | wc -l | tr -d ' ')" -eq 3
+          test -L "$WORK_DIR/full/.claude/skills"
+          grep -q '^@AGENTS\.md$' "$WORK_DIR/full/CLAUDE.md"
+
+          ruby -EUTF-8 -ryaml -e '
+            base = ARGV[0]
+            Dir.glob("#{base}/.claude/rules/*.md").sort.each do |f|
+              c = File.read(f, encoding: "UTF-8")
+              if c.start_with?("---\n")
+                d = YAML.safe_load(c.split(/^---\n/, 3)[1])
+                raise "Invalid paths in #{f}" unless d["paths"].is_a?(Array) && !d["paths"].empty?
+              else
+                raise "Unexpected FM in #{f}" if c.match?(/^(trigger|description|paths):/m)
+              end
+            end
+            Dir.glob("#{base}/.cursor/rules/*.mdc").sort.each do |f|
+              c = File.read(f, encoding: "UTF-8")
+              d = YAML.safe_load(c.split(/^---\n/, 3)[1])
+              raise "Invalid alwaysApply in #{f}" unless [true, false].include?(d["alwaysApply"])
+              raise "Missing description in #{f}" unless d["description"].is_a?(String) && !d["description"].empty?
+              raise "Missing globs in #{f}" if d["alwaysApply"] == false && (!d["globs"].is_a?(String) || d["globs"].empty?)
+            end
+          ' "$WORK_DIR/full"
+
+          # 2. Idempotency check
+          echo "CUSTOM_AGENTS" >> "$WORK_DIR/full/AGENTS.md"
+          echo "CUSTOM_CLAUDE" >> "$WORK_DIR/full/CLAUDE.md"
+          ./scripts/setup.sh init "$WORK_DIR/full" --target all >/dev/null
+          grep -q "CUSTOM_AGENTS" "$WORK_DIR/full/AGENTS.md"
+          grep -q "CUSTOM_CLAUDE" "$WORK_DIR/full/CLAUDE.md"
+
+          # 3. Manifest cleanup when switching full -> guardrails while preserving custom skills
+          mkdir -p "$WORK_DIR/full/.agents/skills/my-custom-skill"
+          echo "custom" > "$WORK_DIR/full/.agents/skills/my-custom-skill/SKILL.md"
+          ./scripts/setup.sh init "$WORK_DIR/full" --profile guardrails --target all
+          test ! -d "$WORK_DIR/full/.agents/skills/01-audit-arch"
+          test -f "$WORK_DIR/full/.agents/skills/my-custom-skill/SKILL.md"
+          test -L "$WORK_DIR/full/.claude/skills"
+
+          # 4. Guardrails profile on clean project (0 skills, no .claude/skills symlink)
+          mkdir -p "$WORK_DIR/guardrails"
+          ./scripts/setup.sh init "$WORK_DIR/guardrails" --profile guardrails --target all
+          test ! -e "$WORK_DIR/guardrails/.agents/skills"
+          test ! -e "$WORK_DIR/guardrails/.claude/skills"
+          test -f "$WORK_DIR/guardrails/.claude/rules/security-guardrails.md"
+          test -f "$WORK_DIR/guardrails/.cursor/rules/ui-rules.mdc"
+
+          # 5. Selective --skills override
+          mkdir -p "$WORK_DIR/selective"
+          ./scripts/setup.sh init "$WORK_DIR/selective" --profile guardrails --skills audit-skill,02-audit-security --target all
+          test "$(ls -1 "$WORK_DIR/selective/.agents/skills" | wc -l | tr -d ' ')" -eq 2
+          test -f "$WORK_DIR/selective/.agents/skills/audit-skill/SKILL.md"
+          test -f "$WORK_DIR/selective/.agents/skills/02-audit-security/SKILL.md"
+          test -L "$WORK_DIR/selective/.claude/skills"
+
+          # 6. Isolated global --claude --rules-only
+          mkdir -p "$WORK_DIR/home-rules-only"
+          HOME="$WORK_DIR/home-rules-only" ./scripts/setup.sh global --claude --rules-only
+          test ! -e "$WORK_DIR/home-rules-only/.gemini/AGENTS.md"
+          test -f "$WORK_DIR/home-rules-only/.gemini/config/rules/supply-chain-safety.md"
+          test -f "$WORK_DIR/home-rules-only/.claude/rules/supply-chain-safety.md"
+          ! grep -qE "^(trigger|description):" "$WORK_DIR/home-rules-only/.claude/rules/supply-chain-safety.md"

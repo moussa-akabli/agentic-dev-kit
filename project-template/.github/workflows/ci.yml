@@ -33,6 +33,25 @@ jobs:
   quality-and-build:
     name: Lint, Typecheck, Test & Build
     runs-on: ubuntu-latest
+
+    # Uncomment if your tests or build require a PostgreSQL database:
+    # services:
+    #   postgres:
+    #     image: postgres:16-alpine
+    #     env:
+    #       POSTGRES_USER: postgres
+    #       POSTGRES_PASSWORD: postgres
+    #       POSTGRES_DB: app_test
+    #     ports:
+    #       - 5432:5432
+    #     options: >-
+    #       --health-cmd pg_isready
+    #       --health-interval 10s
+    #       --health-timeout 5s
+    #       --health-retries 5
+    # env:
+    #   DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app_test
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,14 +73,28 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Uncomment if using database migrations before integration tests:
+      # - name: Run database migrations
+      #   run: pnpm run --if-present db:migrate
+
       - name: Lint
         run: pnpm run --if-present lint
 
       - name: Typecheck
         run: pnpm run --if-present typecheck
 
+      # Uncomment to enforce dead-code / unused-dependency checks via knip:
+      # - name: Dead code check (knip)
+      #   run: pnpm exec knip
+
       - name: Tests
         run: pnpm run --if-present test
 
       - name: Production Build
         run: pnpm run --if-present build
+
+      # Uncomment to run Playwright E2E smoke tests in CI:
+      # - name: Install Playwright browsers & run E2E tests
+      #   run: |
+      #     pnpm exec playwright install --with-deps chromium
+      #     pnpm run --if-present test:e2e
