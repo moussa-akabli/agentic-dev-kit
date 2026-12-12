@@ -1,21 +1,21 @@
-# Journal des Décisions Techniques (ADR)
+# Architecture Decision Records (ADR)
 
-Ce fichier recense les choix structurants du projet. **L'agent doit le lire avant tout changement d'architecture et ne jamais revenir sur une décision active sans accord explicite.**
-
----
-
-## Format d'une entrée
-- **Date** : AAAA-MM-JJ
-- **Statut** : `Actif` | `Remplacé par ADR-XXX`
-- **Contexte** : Pourquoi ce choix s'est posé.
-- **Décision** : Ce qui a été retenu (et ce qui a été écarté).
-- **Conséquences** : Règles pratiques à suivre dans le code.
+This log tracks the project's structural technical choices. **The agent must read this file before any architecture change and never revert an active decision without explicit approval.**
 
 ---
 
-## ADR-001 — Stack technique initiale *(exemple à remplacer)*
-- **Date** : AAAA-MM-JJ
-- **Statut** : `Modèle (à remplacer au démarrage du projet)`
-- **Contexte** : Choisir une stack simple, typée et rapide à maintenir sans sur-ingénierie.
-- **Décision** : [Ex. Next.js + Tailwind CSS + Drizzle ORM + Better Auth]. Écarté : microservices, Redux, auth maison.
-- **Conséquences** : Toute nouvelle feature suit les conventions de `AGENTS.md` et utilise l'ORM défini (aucune requête SQL brute non paramétrée).
+## Entry Format
+- **Date**: YYYY-MM-DD
+- **Status**: `Active` | `Superseded by ADR-XXX`
+- **Context**: Why this decision came up.
+- **Decision**: What was chosen (and what was rejected).
+- **Consequences**: Practical rules to follow in the codebase.
+
+---
+
+## ADR-001 — Initial tech stack *(template example — replace me)*
+- **Date**: YYYY-MM-DD
+- **Status**: `Template (replace at project kickoff)`
+- **Context**: Choose a simple, strictly typed stack that is fast to maintain without over-engineering.
+- **Decision**: [e.g., Next.js + Tailwind CSS + Drizzle ORM + Better Auth]. Rejected: microservices, Redux, custom auth.
+- **Consequences**: Every new feature follows `AGENTS.md` conventions and uses the chosen ORM (no unparameterized raw SQL queries).

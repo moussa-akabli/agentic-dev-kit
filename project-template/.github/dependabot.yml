@@ -1,7 +1,7 @@
-# dependabot.yml — Mises à jour automatiques de sécurité et des GitHub Actions
+# dependabot.yml — Automated security and GitHub Actions updates
 version: 2
 updates:
-  # Maintient les commit SHA des GitHub Actions à jour automatiquement
+  # Keeps GitHub Actions commit SHAs up to date automatically
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -10,8 +10,8 @@ updates:
     commit-message:
       prefix: "ci"
 
-  # Décommenter l'écosystème correspondant à ta stack :
-  # - package-ecosystem: "npm" # couvre pnpm, npm et yarn
+  # Uncomment the package ecosystem matching your stack:
+  # - package-ecosystem: "npm" # covers pnpm, npm, and yarn
   #   directory: "/"
   #   schedule:
   #     interval: "weekly"

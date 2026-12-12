@@ -4,10 +4,10 @@ globs: "**/*.ts, **/*.tsx, **/*.js, **/*.jsx, **/*.py"
 description: Code cleanliness, strict typing, error handling, and modularity conventions for source files.
 ---
 
-# Conventions de Code & Maintenabilité
+# Code Conventions & Maintainability
 
-- **Typage strict** : évite `any`, les casts dangereux (`as any`) et les `@ts-ignore` non justifiés. Partage les types/schémas entre frontend et backend.
-- **Taille & Lisibilité** : garde les fonctions courtes et les composants ciblés. Si un fichier dépasse ~350 lignes en mélangeant UI, state complexe et appels réseau, découpe-le proprement.
-- **Règle des 3 occurrences** : n'extrais une abstraction partagée que lorsqu'un pattern métier identique apparaît réellement à plusieurs endroits.
-- **Gestion d'erreurs explicite** : ne laisse jamais de bloc `catch` vide ou silencieux ; renvoie des erreurs propres sans exposer de stack traces ou de détails internes au client.
-- **Hygiène** : ne laisse aucun `console.log` de debug, import inutilisé ni bloc de code mort commenté.
+- **Strict typing**: Avoid `any`, unsafe casts (`as any`), and unjustified `@ts-ignore`. Share types/schemas between frontend and backend.
+- **Size & readability**: Keep functions short and components focused. If a file exceeds ~350 lines mixing UI, complex state, and network calls, split it cleanly.
+- **Rule of 3**: Only extract a shared abstraction when the same business pattern genuinely appears in multiple places.
+- **Explicit error handling**: Never leave empty or silent `catch` blocks; return clean errors without exposing stack traces or internal details to the client.
+- **Hygiene**: Leave no debug `console.log`, unused imports, or dead commented-out code blocks.

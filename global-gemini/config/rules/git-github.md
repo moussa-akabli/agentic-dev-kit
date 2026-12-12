@@ -3,10 +3,10 @@ trigger: always_on
 description: Git branching, Conventional Commits, Pull Request, and destructive command safety rules.
 ---
 
-# Règles Git & GitHub
+# Git & GitHub Rules
 
-- **Protection de `main`** : ne travaille jamais directement sur `main` ou `master`. Crée toujours une branche dédiée (`feat/...`, `fix/...`, `refactor/...`, `chore/...`).
-- **Commits atomiques (Conventional Commits)** : utilise strictement `<type>(<scope>): <résumé impératif>` (`feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `ci`). 1 commit = 1 intention logique claire.
-- **Staging contrôlé** : jamais de `git add .` ou `git add -A` aveugle. Vérifie toujours `git status` et `git diff --staged` pour exclure `.env*`, clés, logs et fichiers temporaires.
-- **Actions strictement bloquées sans feu vert explicite** : `git commit`, `git push`, `git push --force`, `git reset --hard`, `git clean -fd`, suppression de branche distante, merge ou déploiement en production.
-- **Pull Requests** : toute PR doit inclure Résumé, Changements clés, Preuves de test (et captures avant/après si UI), ainsi que les Risques / Migrations éventuels.
+- **Protect `main`**: Never work directly on `main` or `master`. Always create a dedicated branch (`feat/...`, `fix/...`, `refactor/...`, `chore/...`).
+- **Atomic commits (Conventional Commits)**: Strictly follow `<type>(<scope>): <imperative summary>` (`feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `ci`). 1 commit = 1 clear logical intent.
+- **Controlled staging**: Never run blind `git add .` or `git add -A`. Always inspect `git status` and `git diff --staged` to exclude `.env*`, keys, logs, and temporary files.
+- **Strictly blocked without explicit approval**: `git commit`, `git push`, `git push --force`, `git reset --hard`, `git clean -fd`, deleting a remote branch, merging, or deploying to production.
+- **Pull Requests**: Every PR must include Summary, Key Changes, Test Evidence (and before/after screenshots for UI changes), and Risks / Migrations if applicable.

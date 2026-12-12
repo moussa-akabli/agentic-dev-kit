@@ -4,11 +4,11 @@ globs: "**/*.tsx, **/*.jsx, **/*.vue, **/*.svelte, **/*.html, **/*.css, **/*.scs
 description: Standing UI, typography, spacing, accessibility, and motion rules when creating or editing frontend components.
 ---
 
-# Règles UI Permanentes (Frontend)
+# Standing UI Rules (Frontend)
 
-- **Tokens d'abord** : utilise exclusivement les design tokens / variables du thème existant. Pas de couleurs hexadécimales ou gris arbitraires codés en dur.
-- **Grille & Rayons** : tous les espacements (`padding`, `margin`, `gap`) en multiples de `4px`. Pour les éléments arrondis imbriqués, applique le rayon concentrique : `rayon_intérieur = max(0, rayon_extérieur - padding)`.
-- **Typographie** : ne change pas la famille de police. Titres serrés (`line-height: 1.1`, `letter-spacing: -0.02em` dès `32px+`, `text-wrap: balance`), corps `line-height: 1.5`, labels majuscules `letter-spacing: +0.08em`, paragraphes longs bornés à `60ch–75ch`, chiffres/tableaux en `tabular-nums`.
-- **Contrastes & Hiérarchie** : utilise les niveaux sémantiques (`primary` / `secondary` / `muted`) respectant **WCAG AA** (`>= 4.5:1` texte normal, `>= 3:1` grands titres). Opacité `38%` réservée uniquement aux états désactivés.
-- **Ergonomie & Accessibilité** : états `:hover`, `:active` et `:focus-visible` visibles sur tout élément interactif (jamais `outline: none` sans alternative), zones tactiles `>= 44×44px` et inputs `>= 16px` sur mobile.
-- **Motion & Dégradés** : animations courtes (`120–300ms`), GPU-only (`transform`, `opacity`), interruptibles, respectant `@media (prefers-reduced-motion: reduce)`. Effets souris uniquement sous `@media (hover: hover) and (pointer: fine)`. Utilise `in oklch` sur les dégradés CSS.
+- **Tokens first**: Use existing theme design tokens/variables exclusively. No arbitrary hardcoded hex colors or grays.
+- **4pt grid & concentric radii**: Keep all spacing (`padding`, `margin`, `gap`) in multiples of `4px`. For nested rounded elements, apply concentric radii: `inner_radius = max(0, outer_radius - padding)`.
+- **Typography**: Do not change the font family. Keep headings tight (`line-height: 1.1`, `letter-spacing: -0.02em` at `32px+`, `text-wrap: balance`), body `line-height: 1.5`, uppercase labels `letter-spacing: +0.08em`, long paragraphs capped at `60ch–75ch`, and numbers/tables in `tabular-nums`.
+- **Contrast & hierarchy**: Use semantic levels (`primary` / `secondary` / `muted`) meeting **WCAG AA** (`>= 4.5:1` normal text, `>= 3:1` large headings). Reserve `38%` opacity strictly for disabled states.
+- **Ergonomics & accessibility**: Visible `:hover`, `:active`, and `:focus-visible` states on every interactive element (never `outline: none` without an accessible alternative), touch targets `>= 44×44px`, and inputs `>= 16px` on mobile.
+- **Motion & gradients**: Keep animations short (`120–300ms`), GPU-only (`transform`, `opacity`), interruptible, and respecting `@media (prefers-reduced-motion: reduce)`. Gate mouse hover effects under `@media (hover: hover) and (pointer: fine)`. Use `in oklch` on CSS gradients.
