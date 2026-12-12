@@ -6,18 +6,20 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 EXPECTED_RULES=6
 EXPECTED_SKILLS=13
+MANIFEST_REL=".agents/.agentic-dev-kit-manifest"
 
 usage() {
   cat <<EOF
 Usage: ./scripts/setup.sh <command> [options]
 
 Commands:
-  global [--claude]
+  global [--claude] [--rules-only]
       Install global rules into ~/.gemini/ (and ~/.claude/rules/ if --claude is set)
+      Use --rules-only to skip installing global-gemini/AGENTS.md (Golden Stack)
 
-  init <project-path> [--target standard|claude|cursor|all]
+  init <project-path> [--target standard|claude|cursor|all] [--profile full|guardrails] [--skills <list|all|none>]
       Initialize or update a project with rules, skills, lefthook, and CI
-      Default target: standard
+      Default target: standard | Default profile: full
 
       Targets:
         standard  Antigravity, Codex CLI, OpenCode, GitHub Copilot, Z.ai / ZCode
@@ -26,14 +28,24 @@ Commands:
         cursor    Includes standard + .cursor/rules/*.mdc
         all       Applies standard + claude + cursor
 
+      Profiles:
+        full        Installs all $EXPECTED_SKILLS skills + 3 project rules + templates/hooks/CI
+        guardrails  Installs 0 skills by default + 3 project rules + templates/hooks/CI
+                    (Ideal for mature projects already using global skills like Superpowers/Ponytail)
+
+      Skills override:
+        --skills <list|all|none>  Comma-separated skill names (e.g. --skills audit-skill,02-audit-security),
+                                  'all', or 'none'
+
   check
       Validate repository integrity (rules, skills, YAML syntax, docs, and no stray dirs)
 
 Examples:
   ./scripts/setup.sh global
-  ./scripts/setup.sh global --claude
-  ./scripts/setup.sh init ../my-saas
+  ./scripts/setup.sh global --claude --rules-only
   ./scripts/setup.sh init ../my-saas --target all
+  ./scripts/setup.sh init ../mature-app --profile guardrails --target all
+  ./scripts/setup.sh init ../mature-app --profile guardrails --skills audit-skill,02-audit-security --target all
   ./scripts/setup.sh check
 EOF
 }
@@ -191,13 +203,74 @@ copy_if_missing() {
   fi
 }
 
+# Remove stale kit-managed paths from a previous manifest that match a given prefix
+# and are not present in the new manifest file.
+cleanup_stale_manifest_prefix() {
+  local target="$1"
+  local old_manifest="$2"
+  local new_manifest="$3"
+  local prefix="$4"
+  local entry
+
+  [ -f "$old_manifest" ] || return 0
+  while IFS= read -r entry; do
+    [ -n "$entry" ] || continue
+    case "$entry" in
+      "$prefix"*)
+        if ! grep -Fxq "$entry" "$new_manifest"; then
+          case "$entry" in
+            .agents/skills/*|.agents/rules/*|.claude/rules/*|.cursor/rules/*)
+              if [ -e "$target/$entry" ] || [ -L "$target/$entry" ]; then
+                rm -rf "${target:?}/$entry"
+                echo "🧹 Removed stale kit item: $entry"
+              fi
+              ;;
+            .claude/skills)
+              if [ -L "$target/.claude/skills" ]; then
+                rm -f "$target/.claude/skills"
+                echo "🧹 Removed stale kit symlink: .claude/skills"
+              fi
+              ;;
+          esac
+        fi
+        ;;
+    esac
+  done < "$old_manifest"
+}
+
+# Preserve existing manifest entries for prefixes that were not managed in this run
+# (e.g., running --target standard after --target all preserves .claude/.cursor manifest tracking).
+carry_over_manifest_prefix() {
+  local old_manifest="$1"
+  local new_manifest="$2"
+  local prefix="$3"
+  local entry
+
+  [ -f "$old_manifest" ] || return 0
+  while IFS= read -r entry; do
+    [ -n "$entry" ] || continue
+    case "$entry" in
+      "$prefix"*)
+        if ! grep -Fxq "$entry" "$new_manifest"; then
+          printf '%s\n' "$entry" >> "$new_manifest"
+        fi
+        ;;
+    esac
+  done < "$old_manifest"
+}
+
 cmd_global() {
   local install_claude=0
+  local rules_only=0
 
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --claude)
         install_claude=1
+        shift
+        ;;
+      --rules-only)
+        rules_only=1
         shift
         ;;
       -h|--help)
@@ -215,16 +288,22 @@ cmd_global() {
   local dest="$HOME/.gemini"
   mkdir -p "$dest/config/rules"
 
-  if [ -f "$dest/AGENTS.md" ]; then
-    cp "$dest/AGENTS.md" "$dest/AGENTS.md.bak"
-    echo "📦 Backup created: $dest/AGENTS.md.bak"
+  if [ "$rules_only" -eq 0 ]; then
+    if [ -f "$dest/AGENTS.md" ]; then
+      cp "$dest/AGENTS.md" "$dest/AGENTS.md.bak"
+      echo "📦 Backup created: $dest/AGENTS.md.bak"
+    fi
+    cp "$REPO_ROOT/global-gemini/AGENTS.md" "$dest/AGENTS.md"
   fi
 
-  cp "$REPO_ROOT/global-gemini/AGENTS.md" "$dest/AGENTS.md"
   cp "$REPO_ROOT/global-gemini/config/rules/"*.md "$dest/config/rules/"
   find "$dest/config/rules" -name ".DS_Store" -delete
 
-  echo "✅ Global rules installed in $dest"
+  if [ "$rules_only" -eq 1 ]; then
+    echo "✅ Global rules installed in $dest/config/rules (AGENTS.md skipped via --rules-only)"
+  else
+    echo "✅ Global rules and AGENTS.md installed in $dest"
+  fi
 
   if [ "$install_claude" -eq 1 ]; then
     local claude_rules_dir="$HOME/.claude/rules"
@@ -241,14 +320,48 @@ cmd_global() {
       convert_rule_file "claude" "$rule_file" "$dst_file"
     done
     echo "✅ Global rules installed for Claude Code in $claude_rules_dir (trigger frontmatter stripped)"
-    echo "ℹ️  Optional: review $REPO_ROOT/global-gemini/AGENTS.md if you also want Golden Stack guidance in ~/.claude/CLAUDE.md"
+    if [ "$rules_only" -eq 0 ]; then
+      echo "ℹ️  Optional: review $REPO_ROOT/global-gemini/AGENTS.md if you also want Golden Stack guidance in ~/.claude/CLAUDE.md"
+    fi
   fi
 
   check_tools
 }
 
+resolve_selected_skills() {
+  local raw_skills="$1"
+  local skill_dir skill_name
+
+  if [ "$raw_skills" = "none" ] || [ -z "$raw_skills" ]; then
+    return 0
+  fi
+
+  if [ "$raw_skills" = "all" ]; then
+    for skill_dir in "$REPO_ROOT/skills/"*; do
+      [ -d "$skill_dir" ] || continue
+      [ -f "$skill_dir/SKILL.md" ] || continue
+      basename "$skill_dir"
+    done
+    return 0
+  fi
+
+  awk -v raw="$raw_skills" 'BEGIN {
+    n = split(raw, arr, ",")
+    for (i = 1; i <= n; i++) {
+      s = arr[i]
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", s)
+      if (length(s) > 0 && !(s in seen)) {
+        seen[s] = 1
+        print s
+      }
+    }
+  }'
+}
+
 apply_standard_target() {
   local target="$1"
+  local selected_skills="$2"
+  local new_manifest="$3"
   local tpl="$REPO_ROOT/project-template"
 
   if [ ! -d "$REPO_ROOT/skills" ]; then
@@ -260,12 +373,35 @@ apply_standard_target() {
     exit 1
   fi
 
-  mkdir -p "$target/.agents/skills" "$target/.agents/rules" "$target/.github/workflows" "$target/docs"
+  mkdir -p "$target/.agents/rules" "$target/.github/workflows" "$target/docs"
 
-  cp -R "$REPO_ROOT/skills/." "$target/.agents/skills/"
-  cp -R "$tpl/.agents/rules/." "$target/.agents/rules/"
+  local skill_count=0
+  local skill_name
+  if [ -n "$selected_skills" ]; then
+    mkdir -p "$target/.agents/skills"
+    while IFS= read -r skill_name; do
+      [ -n "$skill_name" ] || continue
+      mkdir -p "$target/.agents/skills/$skill_name"
+      cp -R "$REPO_ROOT/skills/$skill_name/." "$target/.agents/skills/$skill_name/"
+      printf '.agents/skills/%s\n' "$skill_name" >> "$new_manifest"
+      skill_count=$((skill_count + 1))
+    done <<EOF
+$selected_skills
+EOF
+  fi
+
+  local rule_count=0
+  local rule_file base_name
+  for rule_file in "$tpl/.agents/rules/"*.md; do
+    [ -f "$rule_file" ] || continue
+    base_name="$(basename "$rule_file")"
+    cp "$rule_file" "$target/.agents/rules/$base_name"
+    printf '.agents/rules/%s\n' "$base_name" >> "$new_manifest"
+    rule_count=$((rule_count + 1))
+  done
+
   find "$target/.agents" -name ".DS_Store" -delete
-  echo "✅ .agents/ (3 project rules + $EXPECTED_SKILLS skills) synced into $target"
+  echo "✅ .agents/ ($rule_count project rules + $skill_count skills) synced into $target"
 
   copy_if_missing "$tpl/AGENTS.md" "$target/AGENTS.md" "AGENTS.md"
   copy_if_missing "$tpl/docs/DECISIONS.md" "$target/docs/DECISIONS.md" "docs/DECISIONS.md"
@@ -279,8 +415,19 @@ apply_standard_target() {
   fi
 }
 
+has_any_skills_in_target() {
+  local target="$1"
+  local d
+  [ -d "$target/.agents/skills" ] || return 1
+  for d in "$target/.agents/skills/"*; do
+    [ -d "$d" ] && return 0
+  done
+  return 1
+}
+
 apply_claude_target() {
   local target="$1"
+  local new_manifest="$2"
   local tpl="$REPO_ROOT/project-template"
   local claude_md="$target/CLAUDE.md"
   local claude_dir="$target/.claude"
@@ -303,9 +450,12 @@ EOF
 
   if [ -e "$claude_skills" ] && [ ! -L "$claude_skills" ]; then
     echo "⚠️  Kept (existing non-symlink path): .claude/skills — link manually to ../.agents/skills if desired"
-  else
+  elif has_any_skills_in_target "$target"; then
     ln -sfn "../.agents/skills" "$claude_skills"
+    printf '.claude/skills\n' >> "$new_manifest"
     echo "✅ Linked: .claude/skills -> ../.agents/skills"
+  else
+    echo "ℹ️  Skipped .claude/skills symlink (no skills installed in .agents/skills/)"
   fi
 
   local rule_file base_name
@@ -313,12 +463,14 @@ EOF
     [ -f "$rule_file" ] || continue
     base_name="$(basename "$rule_file")"
     convert_rule_file "claude" "$rule_file" "$claude_rules/$base_name"
+    printf '.claude/rules/%s\n' "$base_name" >> "$new_manifest"
   done
   echo "✅ Generated Claude Code rules in .claude/rules/"
 }
 
 apply_cursor_target() {
   local target="$1"
+  local new_manifest="$2"
   local tpl="$REPO_ROOT/project-template"
   local cursor_rules="$target/.cursor/rules"
 
@@ -330,6 +482,7 @@ apply_cursor_target() {
     base_name="$(basename "$rule_file")"
     stem="${base_name%.md}"
     convert_rule_file "cursor" "$rule_file" "$cursor_rules/$stem.mdc"
+    printf '.cursor/rules/%s.mdc\n' "$stem" >> "$new_manifest"
   done
   echo "✅ Generated Cursor rules in .cursor/rules/*.mdc"
 }
@@ -337,6 +490,9 @@ apply_cursor_target() {
 cmd_init() {
   local raw_target=""
   local harness_target="standard"
+  local profile="full"
+  local skills_override=""
+  local skills_explicit=0
 
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -350,6 +506,32 @@ cmd_init() {
         ;;
       --target=*)
         harness_target="${1#--target=}"
+        shift
+        ;;
+      --profile)
+        if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+          echo "❌ Missing value for --profile (expected: full|guardrails)"
+          exit 1
+        fi
+        profile="$2"
+        shift 2
+        ;;
+      --profile=*)
+        profile="${1#--profile=}"
+        shift
+        ;;
+      --skills)
+        if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+          echo "❌ Missing value for --skills (expected: <list>|all|none)"
+          exit 1
+        fi
+        skills_override="$2"
+        skills_explicit=1
+        shift 2
+        ;;
+      --skills=*)
+        skills_override="${1#--skills=}"
+        skills_explicit=1
         shift
         ;;
       -h|--help)
@@ -386,23 +568,80 @@ cmd_init() {
       ;;
   esac
 
+  case "$profile" in
+    full|guardrails) ;;
+    *)
+      echo "❌ Invalid --profile '$profile' (expected: full or guardrails)"
+      exit 1
+      ;;
+  esac
+
+  local effective_skills_arg
+  if [ "$skills_explicit" -eq 1 ]; then
+    effective_skills_arg="$skills_override"
+  elif [ "$profile" = "guardrails" ]; then
+    effective_skills_arg="none"
+  else
+    effective_skills_arg="all"
+  fi
+
+  local selected_skills
+  selected_skills="$(resolve_selected_skills "$effective_skills_arg")"
+
+  # Validate all explicitly requested skills exist before modifying target
+  local skill_name
+  if [ -n "$selected_skills" ]; then
+    while IFS= read -r skill_name; do
+      [ -n "$skill_name" ] || continue
+      if [ ! -f "$REPO_ROOT/skills/$skill_name/SKILL.md" ]; then
+        echo "❌ Unknown skill '$skill_name' in --skills (not found under $REPO_ROOT/skills/)"
+        exit 1
+      fi
+    done <<EOF
+$selected_skills
+EOF
+  fi
+
   local target
   target="$(cd "$raw_target" && pwd)"
 
-  apply_standard_target "$target"
+  local old_manifest="$target/$MANIFEST_REL"
+  local new_manifest_tmp
+  new_manifest_tmp="$(mktemp)"
+  trap 'rm -f "${new_manifest_tmp:-}"' EXIT
+
+  apply_standard_target "$target" "$selected_skills" "$new_manifest_tmp"
+  cleanup_stale_manifest_prefix "$target" "$old_manifest" "$new_manifest_tmp" ".agents/skills/"
+  cleanup_stale_manifest_prefix "$target" "$old_manifest" "$new_manifest_tmp" ".agents/rules/"
+  if [ -d "$target/.agents/skills" ]; then
+    rmdir "$target/.agents/skills" 2>/dev/null || true
+  fi
 
   case "$harness_target" in
     claude)
-      apply_claude_target "$target"
+      apply_claude_target "$target" "$new_manifest_tmp"
+      cleanup_stale_manifest_prefix "$target" "$old_manifest" "$new_manifest_tmp" ".claude/"
+      carry_over_manifest_prefix "$old_manifest" "$new_manifest_tmp" ".cursor/"
       ;;
     cursor)
-      apply_cursor_target "$target"
+      apply_cursor_target "$target" "$new_manifest_tmp"
+      cleanup_stale_manifest_prefix "$target" "$old_manifest" "$new_manifest_tmp" ".cursor/"
+      carry_over_manifest_prefix "$old_manifest" "$new_manifest_tmp" ".claude/"
       ;;
     all)
-      apply_claude_target "$target"
-      apply_cursor_target "$target"
+      apply_claude_target "$target" "$new_manifest_tmp"
+      apply_cursor_target "$target" "$new_manifest_tmp"
+      cleanup_stale_manifest_prefix "$target" "$old_manifest" "$new_manifest_tmp" ".claude/"
+      cleanup_stale_manifest_prefix "$target" "$old_manifest" "$new_manifest_tmp" ".cursor/"
+      ;;
+    standard)
+      carry_over_manifest_prefix "$old_manifest" "$new_manifest_tmp" ".claude/"
+      carry_over_manifest_prefix "$old_manifest" "$new_manifest_tmp" ".cursor/"
       ;;
   esac
+
+  mv "$new_manifest_tmp" "$old_manifest"
+  trap - EXIT
 
   # Activate Git hooks automatically if target is a Git repo and lefthook is available
   if [ -d "$target/.git" ] && command -v lefthook >/dev/null 2>&1; then
@@ -414,10 +653,10 @@ cmd_init() {
 
   check_tools
   echo ""
-  echo "🚀 Next steps in $target (target: $harness_target):"
+  echo "🚀 Next steps in $target (profile: $profile, target: $harness_target):"
   echo "   1. Customize AGENTS.md, docs/DECISIONS.md, and .github/dependabot.yml"
   echo "   2. Open your project in your coding agent (Antigravity, Claude Code, Codex CLI, OpenCode, Cursor, Copilot, or ZCode)"
-  echo "      and verify that the $EXPECTED_SKILLS skills and project rules are detected"
+  echo "      and verify that the installed rules and skills are detected"
 }
 
 validate_yaml_file() {
@@ -486,6 +725,8 @@ cmd_check() {
     "README.fr.md" \
     "LICENSE" \
     ".gitignore" \
+    ".github/dependabot.yml" \
+    ".github/workflows/ci.yml" \
     "global-gemini/AGENTS.md" \
     "global-gemini/config/rules/agent-discipline.md" \
     "global-gemini/config/rules/git-github.md" \
@@ -593,9 +834,11 @@ cmd_check() {
     errors=1
   fi
 
-  # 5. YAML syntax validation for workflows, dependabot, and lefthook
+  # 5. YAML syntax validation for kit CI and project-template workflows/hooks
   local yaml_rel
   for yaml_rel in \
+    ".github/workflows/ci.yml" \
+    ".github/dependabot.yml" \
     "project-template/.github/workflows/ci.yml" \
     "project-template/.github/workflows/security.yml" \
     "project-template/.github/dependabot.yml" \

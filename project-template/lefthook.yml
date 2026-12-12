@@ -17,11 +17,12 @@ pre-commit:
       stage_fixed: true
 
     # 3. ESLint (auto-detected only when Biome is not in use)
+    # Add --max-warnings=0 if your project enforces zero warnings in pre-commit
     eslint:
       glob: "*.{js,jsx,ts,tsx}"
       run: |
         if [ ! -f "biome.json" ] && [ ! -f "biome.jsonc" ] && [ -x "./node_modules/.bin/eslint" ]; then
-          ./node_modules/.bin/eslint --fix --max-warnings=0 {staged_files}
+          ./node_modules/.bin/eslint --fix {staged_files}
         fi
       stage_fixed: true
 
@@ -48,14 +49,16 @@ commit-msg:
 
 pre-push:
   commands:
-    # Block direct pushes to main / master
+    # Block direct pushes to main / master (for solo mode, set ALLOW_MAIN_PUSH=1 or remove this command without bypassing typecheck/test)
     no-direct-main-push:
       run: |
-        BRANCH=$(git rev-parse --abbrev-ref HEAD)
-        if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then
-          echo "❌ Direct push to '$BRANCH' is blocked. Use a dedicated branch and open a PR."
-          echo "   (Initial push only: LEFTHOOK=0 git push -u origin main)"
-          exit 1
+        if [ "${ALLOW_MAIN_PUSH:-0}" != "1" ]; then
+          BRANCH=$(git rev-parse --abbrev-ref HEAD)
+          if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then
+            echo "❌ Direct push to '$BRANCH' is blocked. Use a dedicated branch and open a PR."
+            echo "   (Solo / initial push without disabling typecheck/test: ALLOW_MAIN_PUSH=1 git push)"
+            exit 1
+          fi
         fi
 
     # Auto-detected Typecheck & Tests (pnpm default, npm fallback)

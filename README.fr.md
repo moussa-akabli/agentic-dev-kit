@@ -44,6 +44,10 @@ agentic-dev-kit/
 ├── README.fr.md                          # Documentation en français
 ├── LICENSE
 ├── .gitignore
+├── .github/                              # Auto-CI du kit (tests E2E macOS Bash 3.2 + Ubuntu)
+│   ├── dependabot.yml
+│   └── workflows/
+│       └── ci.yml
 ├── skills/                               # Source canonique unique des 13 Skills (compatible npx skills)
 │   ├── new-feature/SKILL.md
 │   ├── debug-fix/SKILL.md
@@ -73,12 +77,12 @@ agentic-dev-kit/
 │   ├── .github/
 │   │   ├── dependabot.yml                # Mises à jour hebdomadaires des GitHub Actions (+ stack)
 │   │   └── workflows/
-│   │       ├── ci.yml                    # CI GitHub Actions épinglée par SHA (Gitleaks + Lint/Typecheck/Test/Build)
+│   │       ├── ci.yml                    # CI GitHub Actions épinglée par SHA (Gitleaks + Lint/Typecheck/Test/Build + Postgres)
 │   │       └── security.yml              # Scan CVE hebdomadaire & PR via OSV-Scanner
 │   └── .agents/
 │       └── rules/                        # 3 rules permanentes au niveau projet
 │           ├── code-conventions.md       # Typage strict, taille & hygiène (glob)
-│           ├── security-guardrails.md    # Garde-fous sécurité permanents (always_on)
+│           ├── security-guardrails.md    # Garde-fous sécurité, RLS & anti-IDOR permanents (always_on)
 │           └── ui-rules.md               # Règles UI/accessibilité/4pt/OKLCH permanentes (glob)
 └── scripts/
     └── setup.sh                          # Installation multi-harness (compatible Bash 3.2, zéro dépendance)
@@ -106,7 +110,7 @@ brew install gitleaks lefthook pnpm osv-scanner
 
 ## Démarrage rapide
 
-Choisis entre l'**installation rapide des Skills** (skills uniquement) ou l'**installation Agent OS complète** (skills + rules + `AGENTS.md` + Git hooks + CI) :
+Choisis entre l'**installation rapide des Skills** (skills uniquement) ou l'**installation Agent OS complète** (profil complet pour projet neuf ou profil `guardrails` pour projet mature) :
 
 ### Mode 1 — Installation rapide des Skills (`skills.sh`)
 
@@ -130,36 +134,48 @@ cd agentic-dev-kit
 
 #### 2. Installer les règles globales (une seule fois par machine)
 
-Installe `global-gemini/AGENTS.md` et les **3 rules globales** dans `~/.gemini/` (sauvegarde automatique dans `~/.gemini/AGENTS.md.bak`). Ajoute `--claude` pour installer aussi les rules globales dans `~/.claude/rules/` (sans frontmatter `trigger:`, avec sauvegarde `.bak` si existantes) :
+Installe `global-gemini/AGENTS.md` et les **3 rules globales** dans `~/.gemini/` (sauvegarde automatique dans `~/.gemini/AGENTS.md.bak`). Ajoute `--claude` pour installer aussi les rules globales dans `~/.claude/rules/` (sans frontmatter `trigger:`, avec sauvegarde `.bak` si existantes), et `--rules-only` si tu gères déjà ta propre stack / tes propres préférences globales :
 
 ```bash
 ./scripts/setup.sh global
-# Ou pour Antigravity/Gemini CLI + Claude Code :
+# Antigravity/Gemini CLI + Claude Code :
 ./scripts/setup.sh global --claude
+# Règles universelles uniquement (sans écraser/installer AGENTS.md Golden Stack) :
+./scripts/setup.sh global --claude --rules-only
 ```
 
-#### 3. Initialiser un projet (nouveau ou existant)
+#### 3. Initialiser un projet (neuf ou déjà équipé)
 
-Utilise `--target` pour déployer `.agents/` ainsi que les ponts natifs pour Claude Code et Cursor :
+Utilise `--target`, `--profile` et `--skills` pour adapter l'installation à la maturité de ton repo :
 
 ```bash
-# Standard universel (.agents/skills + .agents/rules + AGENTS.md + DECISIONS.md + lefthook + CI)
-./scripts/setup.sh init /chemin/vers/ton-projet
+# A. Projet neuf / Vibe Coding : kit complet (13 skills + 3 rules + hooks + CI + tous les ponts)
+./scripts/setup.sh init /chemin/vers/nouveau-projet --target all
 
-# Ou avec tous les ponts multi-harness (standard + Claude Code + Cursor) :
-./scripts/setup.sh init /chemin/vers/ton-projet --target all
+# B. Projet mature / déjà équipé (utilise déjà Superpowers, Ponytail, Modern Web, etc.) :
+#    Installe uniquement les garde-fous (3 rules + DECISIONS.md + lefthook + CI + ponts, 0 skill)
+./scripts/setup.sh init /chemin/vers/projet-mature --profile guardrails --target all
+
+# C. Garde-fous + sélection à la carte de certains skills :
+./scripts/setup.sh init /chemin/vers/projet-mature --profile guardrails --skills audit-skill,02-audit-security --target all
 ```
 
-Valeurs de `--target` disponibles :
-- `standard` *(défaut)* — Antigravity, Codex CLI, OpenCode, GitHub Copilot, Z.ai / ZCode
-- `claude` — `standard` + `CLAUDE.md` (`@AGENTS.md`) + symlink `.claude/skills` + `.claude/rules/*.md` (`paths:`)
-- `cursor` — `standard` + `.cursor/rules/*.mdc` (`alwaysApply` / `globs`)
-- `all` — `standard` + `claude` + `cursor`
+Options disponibles :
+- `--target` :
+  - `standard` *(défaut)* — Antigravity, Codex CLI, OpenCode, GitHub Copilot, Z.ai / ZCode
+  - `claude` — `standard` + `CLAUDE.md` (`@AGENTS.md`) + symlink `.claude/skills` + `.claude/rules/*.md` (`paths:`)
+  - `cursor` — `standard` + `.cursor/rules/*.mdc` (`alwaysApply` / `globs`)
+  - `all` — `standard` + `claude` + `cursor`
+- `--profile` :
+  - `full` *(défaut)* — déploie les **13 skills** + 3 rules projet + modèles/hooks/CI
+  - `guardrails` — déploie **0 skill** par défaut (évite toute collision avec tes skills globaux) + 3 rules projet + modèles/hooks/CI
+- `--skills <liste|all|none>` : liste de noms séparés par virgules (ex. `audit-skill,02-audit-security`), `all`, ou `none`.
 
 Puis dans ton projet :
 1. Personnalise `AGENTS.md` (stack, commandes exactes, architecture, zones sensibles), `docs/DECISIONS.md` et `.github/dependabot.yml` (décommente `npm` ou `pip` selon ta stack).
-2. Si `git init` n'était pas encore fait lors de l'`init`, lance `lefthook install` dans le projet après `git init`.
-3. Ouvre le projet dans ton agent de code et vérifie la détection des **13 Skills** et **3 Rules projet**.
+2. Si tes tests nécessitent une base de données, décommente le service `postgres:16-alpine` et l'étape `db:migrate` dans `.github/workflows/ci.yml`.
+3. Si `git init` n'était pas encore fait lors de l'`init`, lance `lefthook install` dans le projet après `git init`.
+4. Ouvre le projet dans ton agent de code et vérifie la détection des **Rules** et **Skills** installés.
 
 ---
 
@@ -202,12 +218,12 @@ Chaque Skill suit un cycle strict **Audit → Plan à valider → Implémentatio
 Les bonnes intentions ne suffisent pas ; trois couches automatiques bloquent les erreurs et failles supply-chain :
 
 1. **Hooks Git locaux (`project-template/lefthook.yml`)** :
-   - **`pre-commit`** *(en parallèle)* : blocage des secrets avec `gitleaks`, format/lint auto-détecté (`Biome`, `ESLint`, ou `Ruff` pour Python).
+   - **`pre-commit`** *(en parallèle)* : blocage des secrets avec `gitleaks`, format/lint auto-détecté (`Biome`, `ESLint` tolérant aux warnings par défaut avec `--max-warnings=0` en option, ou `Ruff` pour Python).
    - **`commit-msg`** : validation stricte du format **Conventional Commits** (`feat(scope): ...`).
-   - **`pre-push`** : interdiction de pousser directement sur `main`/`master`, plus exécution auto-détectée de `typecheck` et `test`.
+   - **`pre-push`** : interdiction de pousser directement sur `main`/`master` par défaut (`ALLOW_MAIN_PUSH=1 git push` possible en solo sans désactiver `typecheck` & `test`), plus exécution auto-détectée de `typecheck` et `test`.
 2. **CI GitHub Actions (`project-template/.github/workflows/ci.yml` & `security.yml`)** :
    - **`secrets-scan`** : exécution de `gitleaks/gitleaks-action` sur l'historique.
-   - **`quality-and-build`** : `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `test` et `build` sur chaque PR ou push vers `main`.
+   - **`quality-and-build`** : `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `test` et `build` sur chaque PR ou push vers `main` (inclut des blocs prêts à décommenter pour `postgres:16-alpine`, `db:migrate`, `knip` et Playwright E2E).
    - **`security.yml`** : scan CVE déterministe via `google/osv-scanner-action` sur PR et chaque lundi matin (conditionné à la présence d'un lockfile pour éviter les faux échecs sur repo neuf).
    - **Épinglage par commit SHA** : toutes les actions GitHub du kit sont épinglées sur leur SHA complet (compatibles Node 24) pour éviter les détournements de tags mutables.
 3. **Dependabot (`project-template/.github/dependabot.yml`)** :
@@ -245,8 +261,8 @@ Un skill ou serveur MCP tiers hérite de tes permissions développeur (terminal,
 
 ## Maintenance
 
-- **Mettre à jour un projet existant** : relance `./scripts/setup.sh init /chemin/vers/ton-projet --target all` (ou la cible choisie). Les **3 rules projet**, les **13 skills** et les ponts `.claude/rules/` & `.cursor/rules/*.mdc` sont mis à jour, tandis que tes fichiers personnalisés (`AGENTS.md`, `CLAUDE.md`, `docs/DECISIONS.md`, `lefthook.yml`, `.github/dependabot.yml`, `.github/workflows/*.yml`) et tout vrai dossier préexistant `.claude/skills/` ne sont **jamais écrasés**.
-- **Valider le kit après modification** : exécute `./scripts/setup.sh check` (vérifie tous les fichiers clés, les frontmatters des 6 Rules et 13 Skills, la correspondance `name:` ↔ dossier, la syntaxe YAML de la CI/Dependabot/Lefthook, et l'absence de dossiers obsolètes ou parasites).
+- **Mettre à jour un projet existant proprement** : relance `./scripts/setup.sh init /chemin/vers/ton-projet --target all` (plus `--profile` / `--skills` si souhaité). Un manifeste local (`.agents/.agentic-dev-kit-manifest`) nettoie proprement les anciens skills/rules du kit retirés ou renommés tout en **préservant** tes skills/rules personnalisés, tout vrai dossier préexistant `.claude/skills/`, et tes fichiers de projet (`AGENTS.md`, `CLAUDE.md`, `docs/DECISIONS.md`, `lefthook.yml`, `.github/dependabot.yml`, `.github/workflows/*.yml`).
+- **Valider le kit après modification** : exécute `./scripts/setup.sh check` (vérifie tous les fichiers clés, les frontmatters des 6 Rules et 13 Skills, la correspondance `name:` ↔ dossier, la syntaxe YAML de la CI racine et du template, et l'absence de dossiers obsolètes ou parasites). L'auto-CI du kit exécute également ces checks + tests E2E sur Ubuntu et macOS (Bash 3.2) via `.github/workflows/ci.yml`.
 
 ---
 

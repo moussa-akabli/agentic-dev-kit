@@ -44,6 +44,10 @@ agentic-dev-kit/
 ├── README.fr.md                          # French documentation
 ├── LICENSE
 ├── .gitignore
+├── .github/                              # Kit self-CI (macOS Bash 3.2 + Ubuntu E2E tests)
+│   ├── dependabot.yml
+│   └── workflows/
+│       └── ci.yml
 ├── skills/                               # Single canonical source of 13 Skills (npx skills compatible)
 │   ├── new-feature/SKILL.md
 │   ├── debug-fix/SKILL.md
@@ -73,12 +77,12 @@ agentic-dev-kit/
 │   ├── .github/
 │   │   ├── dependabot.yml                # Weekly updates for SHA-pinned GitHub Actions (+ stack)
 │   │   └── workflows/
-│   │       ├── ci.yml                    # SHA-pinned CI (Gitleaks + Lint/Typecheck/Test/Build)
+│   │       ├── ci.yml                    # SHA-pinned CI (Gitleaks + Lint/Typecheck/Test/Build + Postgres template)
 │   │       └── security.yml              # Weekly & PR CVE scan via OSV-Scanner
 │   └── .agents/
 │       └── rules/                        # 3 project-level permanent rules
 │           ├── code-conventions.md       # Strict typing, size limits & error hygiene (glob)
-│           ├── security-guardrails.md    # Always-on security & anti-IDOR rules (always_on)
+│           ├── security-guardrails.md    # Always-on security, RLS & anti-IDOR rules (always_on)
 │           └── ui-rules.md               # Standing UI/a11y/4pt/OKLCH rules (glob)
 └── scripts/
     └── setup.sh                          # Multi-harness setup (Bash 3.2 compatible, zero extra deps)
@@ -106,7 +110,7 @@ brew install gitleaks lefthook pnpm osv-scanner
 
 ## Quick Start
 
-Choose between **Quick Skills Install** (skills only) or **Full Agent OS Install** (skills + rules + `AGENTS.md` + Git hooks + CI):
+Choose between **Quick Skills Install** (skills only) or **Full Agent OS Install** (modular profiles for greenfield or mature codebases):
 
 ### Mode 1 — Quick Skills Install (`skills.sh`)
 
@@ -130,36 +134,48 @@ cd agentic-dev-kit
 
 #### 2. Install global rules (once per machine)
 
-Installs `global-gemini/AGENTS.md` and the **3 global rules** into `~/.gemini/` (backing up existing `AGENTS.md` to `AGENTS.md.bak`). Pass `--claude` to also install the global rules into `~/.claude/rules/` (with automatic `.bak` backups and `trigger:` frontmatter stripped):
+Installs `global-gemini/AGENTS.md` and the **3 global rules** into `~/.gemini/` (backing up existing `AGENTS.md` to `AGENTS.md.bak`). Pass `--claude` to also install the global rules into `~/.claude/rules/` (with `.bak` backups and `trigger:` frontmatter stripped), and `--rules-only` if you already manage your own Golden Stack / tooling preferences:
 
 ```bash
 ./scripts/setup.sh global
-# Or for both Antigravity/Gemini CLI and Claude Code:
+# Antigravity/Gemini CLI + Claude Code:
 ./scripts/setup.sh global --claude
+# Rules only (skip global Golden Stack AGENTS.md):
+./scripts/setup.sh global --claude --rules-only
 ```
 
-#### 3. Initialize a project (new or existing)
+#### 3. Initialize a project (new or already-equipped)
 
-Use `--target` to deploy the standard `.agents/` layout plus optional native bridges for Claude Code and Cursor:
+Use `--target`, `--profile`, and `--skills` to match your exact setup:
 
 ```bash
-# Universal standard (.agents/skills + .agents/rules + AGENTS.md + DECISIONS.md + lefthook + CI)
-./scripts/setup.sh init /path/to/your-project
+# A. New / Vibe-coded project: full kit (13 skills + 3 rules + hooks + CI + all harness bridges)
+./scripts/setup.sh init /path/to/new-project --target all
 
-# Or enable all multi-harness bridges (standard + Claude Code + Cursor):
-./scripts/setup.sh init /path/to/your-project --target all
+# B. Mature / Already-equipped project (already using Superpowers, Ponytail, Modern Web, etc.):
+#    Installs only guardrails (3 rules + DECISIONS.md + lefthook + CI + harness bridges, 0 skills)
+./scripts/setup.sh init /path/to/mature-project --profile guardrails --target all
+
+# C. Guardrails + cherry-picked skills only:
+./scripts/setup.sh init /path/to/mature-project --profile guardrails --skills audit-skill,02-audit-security --target all
 ```
 
-Available `--target` values:
-- `standard` *(default)* — Antigravity, Codex CLI, OpenCode, GitHub Copilot, Z.ai / ZCode
-- `claude` — `standard` + `CLAUDE.md` (`@AGENTS.md`) + `.claude/skills` symlink + `.claude/rules/*.md` (`paths:`)
-- `cursor` — `standard` + `.cursor/rules/*.mdc` (`alwaysApply` / `globs`)
-- `all` — `standard` + `claude` + `cursor`
+Available options:
+- `--target`:
+  - `standard` *(default)* — Antigravity, Codex CLI, OpenCode, GitHub Copilot, Z.ai / ZCode
+  - `claude` — `standard` + `CLAUDE.md` (`@AGENTS.md`) + `.claude/skills` symlink + `.claude/rules/*.md` (`paths:`)
+  - `cursor` — `standard` + `.cursor/rules/*.mdc` (`alwaysApply` / `globs`)
+  - `all` — `standard` + `claude` + `cursor`
+- `--profile`:
+  - `full` *(default)* — deploys all **13 skills** + 3 project rules + templates/hooks/CI
+  - `guardrails` — deploys **0 skills** by default (avoids skill collisions on existing setups) + 3 project rules + templates/hooks/CI
+- `--skills <list|all|none>`: comma-separated skill names (e.g. `audit-skill,02-audit-security`), `all`, or `none`.
 
 Next inside your project:
 1. Customize `AGENTS.md` (exact stack, commands, architecture, sensitive paths), `docs/DECISIONS.md`, and `.github/dependabot.yml` (uncomment `npm` or `pip` as needed).
-2. If the project did not have `.git` yet during `init`, run `lefthook install` after `git init`.
-3. Open the project in your coding agent and verify all **13 Skills** and **3 Project Rules** are detected.
+2. If your tests require a database, uncomment the `postgres:16-alpine` service & `db:migrate` block inside `.github/workflows/ci.yml`.
+3. If the project did not have `.git` yet during `init`, run `lefthook install` after `git init`.
+4. Open the project in your coding agent and verify the installed **Rules** and **Skills** are detected.
 
 ---
 
@@ -202,12 +218,12 @@ Every Skill enforces a strict **Audit → Approved Plan → Implementation → S
 Good intentions are never enough; three automated layers physically catch mistakes and supply-chain issues:
 
 1. **Local Git Hooks (`project-template/lefthook.yml`)**:
-   - **`pre-commit`** *(parallel)*: Blocks leaked secrets via `gitleaks`; auto-detects and runs `Biome`, `ESLint`, or `Ruff`.
+   - **`pre-commit`** *(parallel)*: Blocks leaked secrets via `gitleaks`; auto-detects and runs `Biome`, `ESLint` (warning-tolerant by default; `--max-warnings=0` optional), or `Ruff`.
    - **`commit-msg`**: Enforces **Conventional Commits** (`feat(scope): ...`).
-   - **`pre-push`**: Blocks direct pushes to `main`/`master` and runs auto-detected `typecheck` and `test`.
+   - **`pre-push`**: Blocks direct pushes to `main`/`master` by default (use `ALLOW_MAIN_PUSH=1 git push` for solo workflows without disabling `typecheck` & `test`) and runs auto-detected `typecheck` and `test`.
 2. **GitHub Actions CI (`project-template/.github/workflows/ci.yml` & `security.yml`)**:
    - **`secrets-scan`**: Runs `gitleaks/gitleaks-action` across commit history.
-   - **`quality-and-build`**: Runs `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `test`, and `build` on every PR and push to `main`.
+   - **`quality-and-build`**: Runs `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `test`, and `build` on every PR and push to `main` (includes ready-to-uncomment `postgres:16-alpine`, `db:migrate`, `knip`, and Playwright E2E steps).
    - **`security.yml`**: Deterministic CVE scan via `google/osv-scanner-action` on PRs and weekly on Mondays (safely skipped if no lockfile exists yet).
    - **Full Commit-SHA Pinning**: Every third-party GitHub Action is pinned to its full commit SHA (Node 24 ready) to mitigate tag-hijacking attacks.
 3. **Dependabot (`project-template/.github/dependabot.yml`)**:
@@ -245,8 +261,8 @@ Do not vendor external plugins into this repo so you receive upstream updates cl
 
 ## Maintenance
 
-- **Update skills & rules in an existing project**: Re-run `./scripts/setup.sh init /path/to/project --target all` (or your chosen `--target`). It refreshes the **3 project rules**, **13 skills**, and generated `.claude/rules/` & `.cursor/rules/*.mdc` bridges while **never overwriting** customized files (`AGENTS.md`, `CLAUDE.md`, `docs/DECISIONS.md`, `lefthook.yml`, `.github/dependabot.yml`, `.github/workflows/*.yml`) or pre-existing non-symlink `.claude/skills/` directories.
-- **Validate the kit after edits**: Run `./scripts/setup.sh check` (verifies all required files, frontmatters across all 6 Rules and 13 Skills, `name:` ↔ folder alignment, YAML syntax for CI/Dependabot/Lefthook, and absence of legacy/stray directories).
+- **Update an existing project cleanly**: Re-run `./scripts/setup.sh init /path/to/project --target all` (plus `--profile` / `--skills` if customized). A local manifest (`.agents/.agentic-dev-kit-manifest`) cleanly removes any retired/renamed kit skills or rules while **never touching** custom user-created skills/rules, pre-existing non-symlink `.claude/skills/`, or customized project files (`AGENTS.md`, `CLAUDE.md`, `docs/DECISIONS.md`, `lefthook.yml`, `.github/dependabot.yml`, `.github/workflows/*.yml`).
+- **Validate the kit after edits**: Run `./scripts/setup.sh check` (verifies all required files, frontmatters across all 6 Rules and 13 Skills, `name:` ↔ folder alignment, YAML syntax for root & template CI/Dependabot/Lefthook, and absence of legacy/stray directories). Kit self-CI also runs these checks + E2E tests on Ubuntu and macOS (Bash 3.2) via `.github/workflows/ci.yml`.
 
 ---
 
