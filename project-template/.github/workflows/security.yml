@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Évite un échec exit 128 d'osv-scanner sur un projet tout neuf sans lockfile
+  # Prevents an osv-scanner exit 128 failure on a brand-new project without a lockfile
   detect-lockfiles:
     name: Detect Dependency Lockfiles
     runs-on: ubuntu-latest
@@ -55,7 +55,7 @@ jobs:
       security-events: write
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
     with:
-      # Passer upload-sarif à true sur un dépôt public ou avec GitHub Advanced Security
+      # Set upload-sarif to true on a public repository or with GitHub Advanced Security
       upload-sarif: false
       fail-on-vuln: true
       scan-args: |-
@@ -73,7 +73,7 @@ jobs:
       security-events: write
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
     with:
-      # Passer upload-sarif à true sur un dépôt public ou avec GitHub Advanced Security
+      # Set upload-sarif to true on a public repository or with GitHub Advanced Security
       upload-sarif: false
       fail-on-vuln: true
       scan-args: |-

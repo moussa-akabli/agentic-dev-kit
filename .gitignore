@@ -4,14 +4,14 @@
 .LSOverride
 ._*
 
-# Éditeurs / OS
+# Editors / OS
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 
-# Archives & logs temporaires
+# Archives & temporary logs
 *.zip
 *.log
 *.bak

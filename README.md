@@ -1,82 +1,102 @@
+**English** | [Français](./README.fr.md)
+
 # agentic-dev-kit
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Built for Antigravity](https://img.shields.io/badge/IDE-Google%20Antigravity-black.svg)](#compatibilité--standards-ouverts)
-[![Open Standards](https://img.shields.io/badge/Standards-AGENTS.md%20%7C%20SKILL.md-green.svg)](#compatibilité--standards-ouverts)
+[![Multi-Harness](https://img.shields.io/badge/Agents-Antigravity%20%7C%20Claude%20%7C%20Codex%20%7C%20Cursor%20%7C%20Copilot%20%7C%20OpenCode%20%7C%20ZCode-black.svg)](#multi-harness-compatibility)
+[![Open Standards](https://img.shields.io/badge/Standards-AGENTS.md%20%7C%20SKILL.md-green.svg)](#multi-harness-compatibility)
 
-Un système complet de **règles permanentes**, **13 Skills agentiques** et **garde-fous mécaniques** (Git hooks + CI + scan CVE) pour développer proprement avec des agents IA et transformer une app issue du *vibe coding* en un produit sécurisé, rapide et prêt pour la production.
-
----
-
-## Pourquoi ce kit ?
-
-Les prompts isolés ne suffisent pas : un agent finit toujours par oublier une consigne sur une longue session. **`agentic-dev-kit`** combine **3 couches complémentaires** :
-1. **Règles permanentes (`AGENTS.md` + `rules/`)** : discipline d'exécution, conventions Git/PR, sécurité supply-chain & anti-injection, garde-fous applicatifs, Golden Stack et règles UI.
-2. **Skills à la demande (`SKILL.md`)** : chargés uniquement quand tu les invoques (`/<nom>`), chacun imposant un cycle strict **Audit → Plan à valider → Implémentation → Walkthrough**.
-3. **Garde-fous mécaniques (`lefthook.yml` + GitHub Actions + Dependabot)** : blocage automatique des secrets (`Gitleaks`), lint/format auto-détecté (`Biome` / `ESLint` / `Ruff`), Conventional Commits, scan CVE (`osv-scanner`) et actions CI épinglées par commit SHA.
+A complete system of **6 permanent rules**, **13 agentic skills**, and **mechanical guardrails** (Git hooks + SHA-pinned CI + CVE scanning) to ship clean software with AI coding agents — turning *vibe-coded* prototypes into secure, fast, production-ready products.
 
 ---
 
-## Architecture du repo
+## Why This Kit?
+
+Isolated prompts are not enough: on long coding sessions, agents inevitably drift or forget constraints. **`agentic-dev-kit`** combines **3 complementary layers** from a **single source of truth**:
+
+1. **Permanent Rules (`AGENTS.md` + 6 `rules/`)**: Execution discipline, Git/PR hygiene, supply-chain & indirect prompt-injection safety, backend security guardrails, Golden Stack governance, and standing UI rules.
+2. **On-Demand Skills (`skills/*/SKILL.md`)**: Loaded only when invoked (`/<name>`), each enforcing a strict **Audit → Approved Plan → Implementation → Summary** lifecycle across IDEs and terminal CLIs.
+3. **Mechanical Guardrails (`lefthook.yml` + GitHub Actions + Dependabot)**: Hard secret blocking (`Gitleaks`), auto-detected lint/format (`Biome` / `ESLint` / `Ruff`), Conventional Commits validation, deterministic CVE scanning (`osv-scanner`), and commit-SHA-pinned CI actions.
+
+---
+
+## Multi-Harness Compatibility
+
+Built on open standards (`AGENTS.md` + `skills/*/SKILL.md`) with zero file duplication. A single `setup.sh` script syncs your project and generates native bridges per agent:
+
+| Coding Agent / Harness | `AGENTS.md` | Skills Path | Rules Path | Install Command |
+| :--- | :--- | :--- | :--- | :--- |
+| **Google Antigravity** | `AGENTS.md` + `~/.gemini/AGENTS.md` | `.agents/skills/` | `.agents/rules/` + `~/.gemini/config/rules/` | `--target standard` + `global` |
+| **Claude Code** | `CLAUDE.md` (`@AGENTS.md`) | `.claude/skills/` *(symlink → `../.agents/skills`)* | `.claude/rules/*.md` (`paths:`) + `~/.claude/rules/` | `--target claude` + `global --claude` |
+| **OpenAI Codex CLI** | `AGENTS.md` | `.agents/skills/` | `.agents/rules/` | `--target standard` or `npx skills add` |
+| **OpenCode** | `AGENTS.md` | `.agents/skills/` | `.agents/rules/` | `--target standard` or `npx skills add` |
+| **Cursor** | `AGENTS.md` | `.agents/skills/` | `.cursor/rules/*.mdc` (`alwaysApply` / `globs`) | `--target cursor` |
+| **GitHub Copilot** | `AGENTS.md` | `.agents/skills/` | `.agents/rules/` | `--target standard` or `npx skills add` |
+| **Z.ai / ZCode** | `AGENTS.md` | `.agents/skills/` | `.agents/rules/` | `--target standard` or `npx skills add` |
+
+---
+
+## Repository Architecture
 
 ```text
 agentic-dev-kit/
-├── README.md
+├── README.md                             # Primary English documentation
+├── README.fr.md                          # French documentation
 ├── LICENSE
 ├── .gitignore
-├── global-gemini/                        # Règles globales installées dans ~/.gemini/
-│   ├── AGENTS.md                         # Gouvernance des dépendances & Golden Stack
+├── skills/                               # Single canonical source of 13 Skills (npx skills compatible)
+│   ├── new-feature/SKILL.md
+│   ├── debug-fix/SKILL.md
+│   ├── ship-pr/SKILL.md
+│   ├── audit-skill/SKILL.md
+│   ├── 01-audit-arch/SKILL.md
+│   ├── 02-audit-security/SKILL.md
+│   ├── 03-audit-tests/SKILL.md
+│   ├── 04-polish-ui/SKILL.md
+│   ├── 05-polish-motion/SKILL.md
+│   ├── 06-audit-perf/SKILL.md
+│   ├── 07-audit-seo/SKILL.md
+│   ├── 08-audit-cro/SKILL.md
+│   └── 09-polish-mobile/SKILL.md
+├── global-gemini/                        # Global governance & 3 always-on rules
+│   ├── AGENTS.md                         # Dependency governance & Open-Source Golden Stack
 │   └── config/
 │       └── rules/
-│           ├── agent-discipline.md       # Discipline d'exécution (always_on)
-│           ├── git-github.md             # Branches, Conventional Commits, PR (always_on)
-│           └── supply-chain-safety.md    # Sécurité extensions & anti-injection indirecte (always_on)
-├── project-template/                     # Modèle déployé à la racine de chaque projet
-│   ├── AGENTS.md                         # Carte d'identité du projet
-│   ├── lefthook.yml                      # Hooks locaux auto-adaptatifs (Gitleaks, Biome/ESLint/Ruff, checks)
+│           ├── agent-discipline.md       # Execution discipline (always_on)
+│           ├── git-github.md             # Branches, Conventional Commits, PR rules (always_on)
+│           └── supply-chain-safety.md    # 3rd-party safety & anti-injection defense (always_on)
+├── project-template/                     # Template deployed into each target project
+│   ├── AGENTS.md                         # Project identity card
+│   ├── lefthook.yml                      # Auto-adapting local Git hooks (Gitleaks, Biome/ESLint/Ruff)
 │   ├── docs/
-│   │   └── DECISIONS.md                  # Journal des décisions techniques (ADR)
+│   │   └── DECISIONS.md                  # Architecture Decision Records (ADR)
 │   ├── .github/
-│   │   ├── dependabot.yml                # Mises à jour hebdomadaires des GitHub Actions (+ stack)
+│   │   ├── dependabot.yml                # Weekly updates for SHA-pinned GitHub Actions (+ stack)
 │   │   └── workflows/
-│   │       ├── ci.yml                    # CI GitHub Actions épinglée par SHA (Gitleaks + Lint/Typecheck/Test/Build)
-│   │       └── security.yml              # Scan CVE hebdomadaire & PR via OSV-Scanner
+│   │       ├── ci.yml                    # SHA-pinned CI (Gitleaks + Lint/Typecheck/Test/Build)
+│   │       └── security.yml              # Weekly & PR CVE scan via OSV-Scanner
 │   └── .agents/
-│       ├── rules/
-│       │   ├── code-conventions.md       # Conventions code & typage (glob)
-│       │   ├── security-guardrails.md    # Garde-fous sécurité permanents (always_on)
-│       │   └── ui-rules.md               # Règles UI/accessibilité permanentes (glob)
-│       └── skills/                       # 13 Skills invocables via /<nom>
-│           ├── new-feature/SKILL.md
-│           ├── debug-fix/SKILL.md
-│           ├── ship-pr/SKILL.md
-│           ├── audit-skill/SKILL.md
-│           ├── 01-audit-arch/SKILL.md
-│           ├── 02-audit-security/SKILL.md
-│           ├── 03-audit-tests/SKILL.md
-│           ├── 04-polish-ui/SKILL.md
-│           ├── 05-polish-motion/SKILL.md
-│           ├── 06-audit-perf/SKILL.md
-│           ├── 07-audit-seo/SKILL.md
-│           ├── 08-audit-cro/SKILL.md
-│           └── 09-polish-mobile/SKILL.md
+│       └── rules/                        # 3 project-level permanent rules
+│           ├── code-conventions.md       # Strict typing, size limits & error hygiene (glob)
+│           ├── security-guardrails.md    # Always-on security & anti-IDOR rules (always_on)
+│           └── ui-rules.md               # Standing UI/a11y/4pt/OKLCH rules (glob)
 └── scripts/
-    └── setup.sh                          # Installation globale, init projet et self-check
+    └── setup.sh                          # Multi-harness setup (Bash 3.2 compatible, zero extra deps)
 ```
 
 ---
 
-## Prérequis
+## Prerequisites
 
-- **Système** : macOS ou Linux (script compatible Bash 3.2+).
-- **Outils recommandés** :
+- **OS**: macOS, Linux, or Windows (for `npx skills add`; `scripts/setup.sh` is 100% macOS Bash 3.2+ and Linux compatible with zero external dependencies like `yq` or `jq`).
+- **Recommended local tools** (for full Agent OS guardrails):
   - `git`
-  - [`gitleaks`](https://github.com/gitleaks/gitleaks) — scan anti-fuites de secrets en pré-commit et en CI
-  - [`lefthook`](https://github.com/evilmartians/lefthook) — exécution rapide des hooks Git locaux
-  - `pnpm` — gestionnaire de paquets par défaut sur les projets JS/TS
-  - [`osv-scanner`](https://github.com/google/osv-scanner) *(optionnel en local, exécuté en CI)* — scan déterministe de CVE sur les lockfiles
+  - [`gitleaks`](https://github.com/gitleaks/gitleaks) — secret scanning in pre-commit hooks and CI
+  - [`lefthook`](https://github.com/evilmartians/lefthook) — fast local Git hook runner
+  - `pnpm` — default JS/TS package manager
+  - [`osv-scanner`](https://github.com/google/osv-scanner) *(optional locally, runs in CI)* — deterministic CVE scanning on lockfiles
 
-Sur macOS :
+On macOS:
 
 ```bash
 brew install gitleaks lefthook pnpm osv-scanner
@@ -84,9 +104,23 @@ brew install gitleaks lefthook pnpm osv-scanner
 
 ---
 
-## Démarrage rapide
+## Quick Start
 
-### 1. Cloner le kit et vérifier son intégrité
+Choose between **Quick Skills Install** (skills only) or **Full Agent OS Install** (skills + rules + `AGENTS.md` + Git hooks + CI):
+
+### Mode 1 — Quick Skills Install (`skills.sh`)
+
+Install all 13 skills directly into your coding agents from the root `skills/` directory:
+
+```bash
+npx skills add moussa-akabli/agentic-dev-kit
+```
+
+*(Note: verify your target version/source before running third-party skill installs — see [Supply-Chain Safety](#supply-chain-safety--third-party-skills)).*
+
+### Mode 2 — Full Agent OS Install (Skills + Rules + Lefthook + CI)
+
+#### 1. Clone and verify kit integrity
 
 ```bash
 git clone https://github.com/moussa-akabli/agentic-dev-kit.git
@@ -94,124 +128,133 @@ cd agentic-dev-kit
 ./scripts/setup.sh check
 ```
 
-### 2. Installer les règles globales (une seule fois par machine)
+#### 2. Install global rules (once per machine)
 
-Copie `global-gemini/AGENTS.md` et les 3 rules globales dans `~/.gemini/` (sauvegarde automatique de l'existant dans `~/.gemini/AGENTS.md.bak`) :
+Installs `global-gemini/AGENTS.md` and the **3 global rules** into `~/.gemini/` (backing up existing `AGENTS.md` to `AGENTS.md.bak`). Pass `--claude` to also install the global rules into `~/.claude/rules/` (with automatic `.bak` backups and `trigger:` frontmatter stripped):
 
 ```bash
 ./scripts/setup.sh global
+# Or for both Antigravity/Gemini CLI and Claude Code:
+./scripts/setup.sh global --claude
 ```
 
-### 3. Initialiser un projet (nouveau ou existant)
+#### 3. Initialize a project (new or existing)
 
-Déploie les **3 rules** et **13 skills** dans `.agents/`, ainsi que `AGENTS.md`, `docs/DECISIONS.md`, `lefthook.yml`, `.github/dependabot.yml`, `.github/workflows/ci.yml` et `.github/workflows/security.yml` s'ils n'existent pas encore :
+Use `--target` to deploy the standard `.agents/` layout plus optional native bridges for Claude Code and Cursor:
 
 ```bash
-./scripts/setup.sh init /chemin/vers/ton-projet
+# Universal standard (.agents/skills + .agents/rules + AGENTS.md + DECISIONS.md + lefthook + CI)
+./scripts/setup.sh init /path/to/your-project
+
+# Or enable all multi-harness bridges (standard + Claude Code + Cursor):
+./scripts/setup.sh init /path/to/your-project --target all
 ```
 
-Puis dans ton projet :
-1. Personnalise `AGENTS.md` (stack, commandes exactes, architecture, zones sensibles), `docs/DECISIONS.md` et `.github/dependabot.yml` (décommente `npm` ou `pip` selon ta stack).
-2. Si `git init` n'était pas encore fait lors de l'`init`, lance `lefthook install` dans le projet après `git init`.
-3. Ouvre le projet dans Google Antigravity et tape `/skills` pour vérifier la détection des **13 Skills**.
+Available `--target` values:
+- `standard` *(default)* — Antigravity, Codex CLI, OpenCode, GitHub Copilot, Z.ai / ZCode
+- `claude` — `standard` + `CLAUDE.md` (`@AGENTS.md`) + `.claude/skills` symlink + `.claude/rules/*.md` (`paths:`)
+- `cursor` — `standard` + `.cursor/rules/*.mdc` (`alwaysApply` / `globs`)
+- `all` — `standard` + `claude` + `cursor`
+
+Next inside your project:
+1. Customize `AGENTS.md` (exact stack, commands, architecture, sensitive paths), `docs/DECISIONS.md`, and `.github/dependabot.yml` (uncomment `npm` or `pip` as needed).
+2. If the project did not have `.git` yet during `init`, run `lefthook install` after `git init`.
+3. Open the project in your coding agent and verify all **13 Skills** and **3 Project Rules** are detected.
 
 ---
 
-## Catalogue des 13 Skills
+## Complete Catalog (13 Skills & 6 Rules)
 
-Chaque Skill suit un cycle strict **Audit → Plan à valider → Implémentation → Walkthrough** (ou **Verdict** pour `/audit-skill`) avec point d'arrêt obligatoire avant toute écriture ou installation.
+Every Skill enforces a strict **Audit → Approved Plan → Implementation → Summary** workflow (or **Verdict** for `/audit-skill`) with a mandatory stop gate before any write or install.
 
-### Workflow quotidien & Sécurité extensions (4 Skills)
+### Daily Workflow & Supply-Chain Safety (4 Skills)
 
-| Skill | Invocation | Usage principal |
+| Skill | Command | Purpose |
 | :--- | :--- | :--- |
-| `new-feature` | `/new-feature` | Cadrer une nouvelle fonctionnalité (edge cases, sécurité, plan, tests, walkthrough) |
-| `debug-fix` | `/debug-fix` | Résoudre un bug par analyse de cause racine et test de non-régression |
-| `ship-pr` | `/ship-pr` | Contrôler le diff, lancer les checks, proposer des commits atomiques et une PR |
-| `audit-skill` | `/audit-skill` | Auditer en lecture seule tout skill ou plugin tiers sur 8 vecteurs avant installation |
+| `new-feature` | `/new-feature` | Scope a new feature cleanly (edge cases, server security, plan, tests, summary) |
+| `debug-fix` | `/debug-fix` | Resolve bugs through strict root-cause analysis and a failing regression test first |
+| `ship-pr` | `/ship-pr` | Audit diff hygiene, run checks, and prepare atomic Conventional Commits & PR draft |
+| `audit-skill` | `/audit-skill` | Read-only 8-vector security audit of any third-party skill or plugin before install |
 
-### Audits & Polish spécialisés (9 Skills)
+### Specialized Audits & Polish (9 Skills)
 
-| Skill | Invocation | Domaine couvert |
+| Skill | Command | Domain Covered |
 | :--- | :--- | :--- |
-| `01-audit-arch` | `/01-audit-arch` | Code mort, dépendances inutilisées, fichiers géants, typage strict |
-| `02-audit-security` | `/02-audit-security` | IDOR/BOLA, secrets, validation serveur, transactions, idempotence, rate limiting, CVE/lockfiles |
-| `03-audit-tests` | `/03-audit-tests` | Filet de sécurité 80/20 (parcours critiques, anti-sur-mocking) |
-| `04-polish-ui` | `/04-polish-ui` | 15 règles UI : typographie, contraste WCAG AA, grille 4pt, rayons concentriques, OKLCH |
-| `05-polish-motion` | `/05-polish-motion` | Micro-interactions sobres GPU-only, interruptibles et `prefers-reduced-motion` |
-| `06-audit-perf` | `/06-audit-perf` | Core Web Vitals (LCP, INP, CLS), bundle JS, polices, cascades réseau, mémoire |
-| `07-audit-seo` | `/07-audit-seo` | SEO technique, OpenGraph/Twitter, `robots.txt`, `sitemap.xml`, JSON-LD & GEO (`noindex` sur le privé) |
-| `08-audit-cro` | `/08-audit-cro` | Clarté landing, friction signup/pricing, onboarding/empty states, analytics privacy-friendly |
-| `09-polish-mobile` | `/09-polish-mobile` | 10 règles mobiles (thumb zone, safe areas, clavier, cibles tactiles, haptics, Dynamic Type, listes 60/120fps) |
+| `01-audit-arch` | `/01-audit-arch` | Dead code, unused deps, oversized files, boundaries, strict typing |
+| `02-audit-security` | `/02-audit-security` | IDOR/BOLA, secrets, server validation, transactions, idempotency, rate limits, CVEs |
+| `03-audit-tests` | `/03-audit-tests` | 80/20 test safety net (critical user flows, anti-over-mocking) |
+| `04-polish-ui` | `/04-polish-ui` | 15 canonical UI rules: typography, WCAG AA contrast, 4pt grid, concentric radii, OKLCH |
+| `05-polish-motion` | `/05-polish-motion` | Restrained GPU-only micro-interactions, interruptibility, and `prefers-reduced-motion` |
+| `06-audit-perf` | `/06-audit-perf` | Core Web Vitals (LCP, INP, CLS), JS bundle splitting, fonts, network waterfalls, memory |
+| `07-audit-seo` | `/07-audit-seo` | Technical SEO, OpenGraph/Twitter, `robots.txt`, `sitemap.xml`, JSON-LD & GEO (`noindex` private) |
+| `08-audit-cro` | `/08-audit-cro` | Landing clarity, signup/pricing friction, empty states/onboarding, privacy-friendly analytics |
+| `09-polish-mobile` | `/09-polish-mobile` | 10 mobile rules (thumb zone, safe areas, keyboard, touch targets, haptics, Dynamic Type, 60/120fps) |
 
-### Règles permanentes (6 Rules)
+### Permanent Rules (6 Rules)
 
-En complément des **13 Skills**, le kit applique **6 Rules** permanentes :
-- **3 Rules globales** (`global-gemini/config/rules/`) : `agent-discipline.md` (`always_on`), `git-github.md` (`always_on`), `supply-chain-safety.md` (`always_on`).
-- **3 Rules projet** (`project-template/.agents/rules/`) : `security-guardrails.md` (`always_on`), `code-conventions.md` (`glob`), `ui-rules.md` (`glob`).
-
----
-
-## Garde-fous mécaniques
-
-Les bonnes intentions ne suffisent pas ; trois couches automatiques bloquent les erreurs et failles supply-chain :
-
-1. **Hooks Git locaux (`project-template/lefthook.yml`)** :
-   - **`pre-commit`** (en parallèle) : blocage des secrets avec `gitleaks`, format/lint auto-détecté (`Biome`, `ESLint`, ou `Ruff` pour Python).
-   - **`commit-msg`** : validation stricte du format **Conventional Commits** (`feat(scope): ...`).
-   - **`pre-push`** : interdiction de pousser directement sur `main`/`master`, plus exécution auto-détectée de `typecheck` et `test`.
-2. **CI GitHub Actions (`project-template/.github/workflows/ci.yml` & `security.yml`)** :
-   - **`secrets-scan`** : exécution de `gitleaks/gitleaks-action` sur l'historique.
-   - **`quality-and-build`** : `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `test` et `build` sur chaque PR ou push vers `main`.
-   - **`security.yml`** : scan CVE déterministe via `google/osv-scanner-action` sur PR et chaque lundi matin (conditionné à la présence d'un lockfile pour éviter les faux échecs sur repo neuf).
-   - **Épinglage par commit SHA** : toutes les actions GitHub du kit sont épinglées sur leur SHA complet (compatibles Node 24) pour éviter les détournements de tags mutables.
-3. **Dependabot (`project-template/.github/dependabot.yml`)** :
-   - Maintient à jour chaque semaine les commit SHA des `github-actions` sans consommer de tokens IA (avec modèles prêts à décommenter pour `npm` et `pip`).
+- **3 Global Rules** (`global-gemini/config/rules/`): `agent-discipline.md` (`always_on`), `git-github.md` (`always_on`), `supply-chain-safety.md` (`always_on`).
+- **3 Project Rules** (`project-template/.agents/rules/`): `security-guardrails.md` (`always_on`), `code-conventions.md` (`glob`), `ui-rules.md` (`glob`).
 
 ---
 
-## Extensions officielles recommandées
+## Mechanical Guardrails
 
-À installer **à part** (sans les copier en dur dans ce repo pour profiter de leurs mises à jour continues) :
+Good intentions are never enough; three automated layers physically catch mistakes and supply-chain issues:
 
-- **Google Chrome `modern-web-guidance`** *(plugin officiel Chrome / Edge / Firefox / MDN — 100 % hors-ligne)* : apporte les guides à jour sur les API navigateur modernes (`Popover API`, `View Transitions`, `Anchor Positioning`, Baseline) en complément de `/04-polish-ui`, `/05-polish-motion` et `/06-audit-perf` :
+1. **Local Git Hooks (`project-template/lefthook.yml`)**:
+   - **`pre-commit`** *(parallel)*: Blocks leaked secrets via `gitleaks`; auto-detects and runs `Biome`, `ESLint`, or `Ruff`.
+   - **`commit-msg`**: Enforces **Conventional Commits** (`feat(scope): ...`).
+   - **`pre-push`**: Blocks direct pushes to `main`/`master` and runs auto-detected `typecheck` and `test`.
+2. **GitHub Actions CI (`project-template/.github/workflows/ci.yml` & `security.yml`)**:
+   - **`secrets-scan`**: Runs `gitleaks/gitleaks-action` across commit history.
+   - **`quality-and-build`**: Runs `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `test`, and `build` on every PR and push to `main`.
+   - **`security.yml`**: Deterministic CVE scan via `google/osv-scanner-action` on PRs and weekly on Mondays (safely skipped if no lockfile exists yet).
+   - **Full Commit-SHA Pinning**: Every third-party GitHub Action is pinned to its full commit SHA (Node 24 ready) to mitigate tag-hijacking attacks.
+3. **Dependabot (`project-template/.github/dependabot.yml`)**:
+   - Automatically keeps pinned `github-actions` commit SHAs up to date weekly with zero AI token cost (with ready-to-uncomment configs for `npm` and `pip`).
+
+---
+
+## Supply-Chain Safety & Third-Party Skills
+
+Any third-party skill or MCP package inherits your developer permissions (shell, files, `.env`, SSH keys, tokens). Before adding external skills:
+- **`supply-chain-safety.md`** forbids blind installation (`npx skills add`, `agy plugin install`, GitHub clones) and treats external text/web/issue payloads strictly as untrusted data.
+- **`/audit-skill`** inspects 100% of files in read-only mode across **8 security vectors** (prompt injection, hidden Unicode, secret harvesting, network exfiltration, unpinned remote exec, obfuscation, persistence hooks in `~/.gemini/` / `~/.claude/` / `~/.codex/` / `~/.cursor/` / `~/.config/opencode/`, and excessive permissions) and outputs an `APPROVE` / `CAUTION` / `REJECT` verdict.
+
+---
+
+## Recommended MCPs & Official Extensions
+
+### Recommended MCP Servers & `/learn` Loop
+- **MCP servers**: Pair this kit with trusted MCP servers such as **Context7** (up-to-date framework docs), **Chrome DevTools MCP** (or Playwright for DOM, console, network, and Core Web Vitals checks), and a Git/GitHub MCP.
+- **Continuous learning loop**: After resolving a bug via `/debug-fix` or confirming an architecture decision, use `/learn` (or append directly to `AGENTS.md` / `CLAUDE.md` / `docs/DECISIONS.md`) to turn recurring traps into permanent rules.
+
+### Official Extensions (Install Separately)
+
+Do not vendor external plugins into this repo so you receive upstream updates cleanly:
+
+- **Google Chrome `modern-web-guidance`** *(official Chrome / Edge / Firefox / MDN plugin — 100% offline)*: provides up-to-date browser API guidance (`Popover API`, `View Transitions`, `Anchor Positioning`, Baseline) alongside `/04-polish-ui`, `/05-polish-motion`, and `/06-audit-perf`:
   ```bash
   npx modern-web-guidance@latest install
-  # ou via Antigravity CLI :
+  # or via Antigravity CLI:
   agy plugin install https://github.com/GoogleChrome/modern-web-guidance
   ```
-- **Vercel `find-skills` (`skills.sh`)** *(option avancée uniquement)* : permet de rechercher des skills communautaires via `npx skills find`, **à n'utiliser qu'avec `/audit-skill` et la règle `supply-chain-safety.md` actifs** — ne jamais exécuter `npx skills add` sans inspection intégrale préalable des fichiers et validation explicite.
-
----
-
-## Compatibilité & Standards ouverts
-
-Ce kit repose sur des standards ouverts et fichiers Markdown lisibles par l'humain :
-- **`AGENTS.md`** : contexte projet et gouvernance lisible par Google Antigravity, Gemini CLI, Codex CLI, Cursor, Claude Code, etc.
-- **`SKILL.md` & `.agents/`** : format modulaire standardisé (frontmatter YAML + instructions) utilisé nativement par Google Antigravity.
-- **Rules (`trigger: always_on` / `trigger: glob`)** : chargement permanent ou conditionné aux extensions de fichiers manipulées.
-
----
-
-## MCP & /learn
-
-- **Serveurs MCP recommandés** : associe ce kit à des serveurs MCP de confiance comme **Context7** (documentation à jour des frameworks), **Chrome DevTools MCP** (inspection DOM, console, réseau et Core Web Vitals) ou un MCP Git/GitHub pour les vérifications navigateur et PR.
-- **Boucle `/learn`** : après un bug résolu avec `/debug-fix` ou une décision technique validée, utilise `/learn` (ou mets à jour `AGENTS.md` / `docs/DECISIONS.md`) pour transformer chaque piège récurrent en règle permanente.
+- **Vercel `find-skills` (`skills.sh`)** *(advanced option only)*: searches community skills via `npx skills find`. **Use only with `/audit-skill` and `supply-chain-safety.md` active** — never run `npx skills add` on external repos without full file inspection and explicit approval.
 
 ---
 
 ## Maintenance
 
-- **Mettre à jour `.agents/` sur un projet existant** : relance simplement `./scripts/setup.sh init /chemin/vers/ton-projet`. Les **3 rules** et **13 skills** sont mis à jour, tandis que tes fichiers personnalisés (`AGENTS.md`, `docs/DECISIONS.md`, `lefthook.yml`, `.github/dependabot.yml`, `.github/workflows/*.yml`) ne sont **jamais écrasés**.
-- **Valider le kit après modification** : exécute `./scripts/setup.sh check` (vérifie la présence de tous les fichiers clés, les frontmatters des 6 Rules et 13 Skills, la correspondance `name:` ↔ dossier, ainsi que l'absence de dossiers parasites).
+- **Update skills & rules in an existing project**: Re-run `./scripts/setup.sh init /path/to/project --target all` (or your chosen `--target`). It refreshes the **3 project rules**, **13 skills**, and generated `.claude/rules/` & `.cursor/rules/*.mdc` bridges while **never overwriting** customized files (`AGENTS.md`, `CLAUDE.md`, `docs/DECISIONS.md`, `lefthook.yml`, `.github/dependabot.yml`, `.github/workflows/*.yml`) or pre-existing non-symlink `.claude/skills/` directories.
+- **Validate the kit after edits**: Run `./scripts/setup.sh check` (verifies all required files, frontmatters across all 6 Rules and 13 Skills, `name:` ↔ folder alignment, YAML syntax for CI/Dependabot/Lefthook, and absence of legacy/stray directories).
 
 ---
 
-## Contribuer & Licence
+## Contributing & License
 
-Les contributions (corrections, améliorations de checklists, support de nouveaux linters/stacks dans `lefthook.yml` ou `ci.yml`) sont les bienvenues via Pull Request :
-1. Crée une branche dédiée (`feat/...`, `fix/...`, `docs/...`).
-2. Vérifie que `./scripts/setup.sh check` et la validation YAML passent avant d'ouvrir ta PR.
+Contributions (fixes, checklist refinements, additional linters/stacks in `lefthook.yml` or `ci.yml`) are welcome via Pull Request:
+1. Create a dedicated branch (`feat/...`, `fix/...`, `docs/...`).
+2. Verify `./scripts/setup.sh check` passes before opening your PR.
 
-Distribué sous licence **MIT** — voir [LICENSE](./LICENSE).
-*(Contenu du kit : **13 Skills** et **6 Rules**).*
+Distributed under the **MIT License** — see [LICENSE](./LICENSE).
+*(Kit contents: **13 Skills** and **6 Rules**).*

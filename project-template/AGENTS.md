@@ -1,39 +1,39 @@
-# Contexte Projet — [NOM_DU_PROJET]
+# Project Context — [PROJECT_NAME]
 
-## 1. Produit
-- **Description** : [Ex. SaaS web de gestion de signets avec résumé IA]
-- **Type d'app** : [App publique + Dashboard connecté / Outil interne privé]
-- **Utilisateurs cibles** : [Ex. Freelances & PME, FR/EN]
+## 1. Product
+- **Description**: [e.g., AI-assisted bookmark management SaaS]
+- **App type**: [Public marketing site + Authenticated dashboard / Internal private tool]
+- **Target users**: [e.g., Freelancers & SMBs, EN/FR]
 
-## 2. Stack Technique
-- **Framework** : [Ex. Next.js 16 (App Router) / TypeScript strict]
-- **Style & UI** : [Ex. Tailwind CSS v4 + shadcn/ui, thème clair & sombre]
-- **Base de données / ORM** : [Ex. PostgreSQL (Supabase) + Drizzle ORM]
-- **Auth & Paiements** : [Ex. Better Auth + Stripe]
-- **Hébergement** : [Ex. Vercel + Supabase]
+## 2. Tech Stack
+- **Framework**: [e.g., Next.js 16 (App Router) / Strict TypeScript]
+- **Styling & UI**: [e.g., Tailwind CSS v4 + shadcn/ui, light & dark themes]
+- **Database / ORM**: [e.g., PostgreSQL (Supabase) + Drizzle ORM]
+- **Auth & Payments**: [e.g., Better Auth + Stripe]
+- **Hosting**: [e.g., Vercel + Supabase]
 
-## 3. Commandes Exactes
-- Installer : `pnpm install`
-- Dev local : `pnpm dev`
-- Build prod : `pnpm build`
-- Lint / Format : `pnpm lint`
-- Typecheck : `pnpm typecheck`
-- Tests unitaires/int : `pnpm test`
-- Tests E2E : `pnpm test:e2e`
-- Migrations BDD : `pnpm db:migrate`
+## 3. Exact Commands
+- Install: `pnpm install`
+- Local dev: `pnpm dev`
+- Production build: `pnpm build`
+- Lint / Format: `pnpm lint`
+- Typecheck: `pnpm typecheck`
+- Unit/integration tests: `pnpm test`
+- E2E tests: `pnpm test:e2e`
+- DB migrations: `pnpm db:migrate`
 
-## 4. Architecture du Repo
-- `src/app/` — Routes, pages et endpoints API
-- `src/components/ui/` — Composants UI génériques (design system)
-- `src/features/` — Modules métier (UI + logique dédiée)
+## 4. Repository Architecture
+- `src/app/` — Routes, pages, and API endpoints
+- `src/components/ui/` — Generic UI components (design system)
+- `src/features/` — Domain feature modules (UI + dedicated logic)
 - `src/lib/` — Clients, helpers, validation, analytics
-- `src/db/` — Schéma BDD, migrations, requêtes
-- `docs/DECISIONS.md` — Décisions techniques figées (à lire avant tout choix d'archi)
+- `src/db/` — Database schema, migrations, queries
+- `docs/DECISIONS.md` — Locked technical decisions (read before any architecture change)
 
-## 5. Variables d'Environnement Requises *(noms uniquement, jamais les valeurs)*
-- Voir `.env.example` (`DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, ...)
+## 5. Required Environment Variables *(names only, never values)*
+- See `.env.example` (`DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, ...)
 
-## 6. Règles Spécifiques & Zones Sensibles
-- Ne pas modifier `src/db/migrations/` déjà appliquées : créer une nouvelle migration.
-- Ne pas modifier la logique de facturation (`src/lib/stripe.ts`) sans validation explicite et tests.
-- Toujours maintenir `docs/DECISIONS.md` à jour lorsqu'un choix structurant est validé.
+## 6. Project-Specific Rules & Sensitive Areas
+- Never modify already-applied files in `src/db/migrations/`: create a new migration instead.
+- Never modify billing logic (`src/lib/stripe.ts`) without explicit approval and tests.
+- Always keep `docs/DECISIONS.md` up to date whenever a structural choice is confirmed.
