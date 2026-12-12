@@ -6,6 +6,8 @@
 [![Multi-Harness](https://img.shields.io/badge/Agents-Antigravity%20%7C%20Claude%20%7C%20Codex%20%7C%20Cursor%20%7C%20Copilot%20%7C%20OpenCode%20%7C%20ZCode-black.svg)](#multi-harness-compatibility)
 [![Open Standards](https://img.shields.io/badge/Standards-AGENTS.md%20%7C%20SKILL.md-green.svg)](#multi-harness-compatibility)
 
+![agentic-dev-kit — Vibe Coding to Production](./docs/assets/hero-banner.jpg)
+
 A complete system of **6 permanent rules**, **13 agentic skills**, and **mechanical guardrails** (Git hooks + SHA-pinned CI + CVE scanning) to ship clean software with AI coding agents — turning *vibe-coded* prototypes into secure, fast, production-ready products.
 
 ---
@@ -23,6 +25,8 @@ Isolated prompts are not enough: on long coding sessions, agents inevitably drif
 ## Multi-Harness Compatibility
 
 Built on open standards (`AGENTS.md` + `skills/*/SKILL.md`) with zero file duplication. A single `setup.sh` script syncs your project and generates native bridges per agent:
+
+![3-Layer Architecture & Multi-Harness Compatibility](./docs/assets/architecture-overview.jpg)
 
 | Coding Agent / Harness | `AGENTS.md` | Skills Path | Rules Path | Install Command |
 | :--- | :--- | :--- | :--- | :--- |
@@ -44,6 +48,11 @@ agentic-dev-kit/
 ├── README.fr.md                          # French documentation
 ├── LICENSE
 ├── .gitignore
+├── docs/
+│   └── assets/                           # README visuals & promo intro bumper
+│       ├── hero-banner.jpg
+│       ├── architecture-overview.jpg
+│       └── intro-bumper.mp4
 ├── .github/                              # Kit self-CI (macOS Bash 3.2 + Ubuntu E2E tests)
 │   ├── dependabot.yml
 │   └── workflows/
