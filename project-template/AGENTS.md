@@ -29,6 +29,9 @@
 - `src/lib/` — Clients, helpers, validation, analytics
 - `src/db/` — Database schema, migrations, queries
 - `docs/DECISIONS.md` — Locked technical decisions (read before any architecture change)
+- `docs/memory/STATE.md` — Working memory: current objective, blockers, next steps (cap: ~100 lines)
+- `docs/memory/LESSONS.md` — Curated codebase pitfalls & permanent lessons learned
+- `docs/sessions/` — Concise end-of-session reports created via `/wrap-up`
 
 ## 5. Required Environment Variables *(names only, never values)*
 - See `.env.example` (`DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, ...)
@@ -37,3 +40,4 @@
 - Never modify already-applied files in `src/db/migrations/`: create a new migration instead.
 - Never modify billing logic (`src/lib/stripe.ts`) without explicit approval and tests.
 - Always keep `docs/DECISIONS.md` up to date whenever a structural choice is confirmed.
+- Never store secrets, tokens, or PII in `docs/memory/` or `docs/sessions/` (add `.obsidian/` and `AGENTS.local.md` to `.gitignore` if used locally).

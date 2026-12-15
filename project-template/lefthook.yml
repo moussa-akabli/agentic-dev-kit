@@ -35,6 +35,23 @@ pre-commit:
         fi
       stage_fixed: true
 
+    # 5. Go fmt (auto-detected on Go projects)
+    gofmt:
+      glob: "*.go"
+      run: |
+        if [ -f "go.mod" ] && command -v gofmt >/dev/null 2>&1; then
+          gofmt -w {staged_files}
+        fi
+      stage_fixed: true
+
+    # 6. Rust fmt check (auto-detected on Rust projects)
+    rustfmt:
+      glob: "*.rs"
+      run: |
+        if [ -f "Cargo.toml" ] && command -v cargo >/dev/null 2>&1; then
+          cargo fmt --check
+        fi
+
 commit-msg:
   commands:
     # Enforce Conventional Commits format
@@ -61,7 +78,7 @@ pre-push:
           fi
         fi
 
-    # Auto-detected Typecheck & Tests (pnpm default, npm fallback)
+    # Auto-detected Typecheck / Static Analysis (JS/TS, Python, Go, Rust)
     typecheck:
       run: |
         if [ -f "pnpm-lock.yaml" ]; then
@@ -69,11 +86,40 @@ pre-push:
         elif [ -f "package.json" ]; then
           npm run typecheck --if-present
         fi
+        if [ -f "pyproject.toml" ]; then
+          if [ -f "uv.lock" ] && command -v uv >/dev/null 2>&1; then
+            uv run --no-sync mypy . 2>/dev/null || true
+          elif command -v mypy >/dev/null 2>&1; then
+            mypy .
+          elif command -v pyright >/dev/null 2>&1; then
+            pyright
+          fi
+        fi
+        if [ -f "go.mod" ] && command -v go >/dev/null 2>&1; then
+          go vet ./...
+        fi
+        if [ -f "Cargo.toml" ] && command -v cargo >/dev/null 2>&1; then
+          cargo check
+        fi
 
+    # Auto-detected Tests (JS/TS, Python, Go, Rust)
     test:
       run: |
         if [ -f "pnpm-lock.yaml" ]; then
           pnpm run --if-present test
         elif [ -f "package.json" ]; then
           npm test --if-present
+        fi
+        if [ -f "pyproject.toml" ] || [ -f "pytest.ini" ]; then
+          if [ -f "uv.lock" ] && command -v uv >/dev/null 2>&1; then
+            uv run --no-sync pytest
+          elif command -v pytest >/dev/null 2>&1; then
+            pytest
+          fi
+        fi
+        if [ -f "go.mod" ] && command -v go >/dev/null 2>&1; then
+          go test ./...
+        fi
+        if [ -f "Cargo.toml" ] && command -v cargo >/dev/null 2>&1; then
+          cargo test
         fi

@@ -32,20 +32,29 @@ jobs:
       - name: Bash syntax & kit integrity checks
         run: |
           bash -n scripts/setup.sh
+          bash -n project-template/.agents/hooks/pre-tool-guard.sh
           ./scripts/setup.sh check
           LC_ALL=C ./scripts/setup.sh check
 
-      - name: E2E tests (profiles, multi-harness bridges, manifest cleanup, global flags)
+      - name: E2E tests (profiles, multi-harness bridges, memory, dry-run, doctor, runtime hooks)
         run: |
           set -euo pipefail
           WORK_DIR="$(mktemp -d)"
           trap 'rm -rf "$WORK_DIR"' EXIT
 
+          # 0. Dry-run leaves target completely untouched
+          mkdir -p "$WORK_DIR/dry"
+          ./scripts/setup.sh init "$WORK_DIR/dry" --target all --with-hooks --dry-run
+          test -z "$(ls -A "$WORK_DIR/dry")"
+
           # 1. Full profile + --target all
           mkdir -p "$WORK_DIR/full"
           ./scripts/setup.sh init "$WORK_DIR/full" --target all
-          test "$(ls -1 "$WORK_DIR/full/.agents/skills" | wc -l | tr -d ' ')" -eq 13
+          test "$(ls -1 "$WORK_DIR/full/.agents/skills" | wc -l | tr -d ' ')" -eq 17
           test "$(ls -1 "$WORK_DIR/full/.agents/rules" | wc -l | tr -d ' ')" -eq 3
+          test -f "$WORK_DIR/full/docs/memory/STATE.md"
+          test -f "$WORK_DIR/full/docs/memory/LESSONS.md"
+          test -f "$WORK_DIR/full/docs/sessions/README.md"
           test -L "$WORK_DIR/full/.claude/skills"
           grep -q '^@AGENTS\.md$' "$WORK_DIR/full/CLAUDE.md"
 
@@ -69,14 +78,22 @@ jobs:
             end
           ' "$WORK_DIR/full"
 
-          # 2. Idempotency check
+          # 2. Idempotency check (AGENTS.md, CLAUDE.md, and memory files preserved)
           echo "CUSTOM_AGENTS" >> "$WORK_DIR/full/AGENTS.md"
           echo "CUSTOM_CLAUDE" >> "$WORK_DIR/full/CLAUDE.md"
+          echo "CUSTOM_STATE" >> "$WORK_DIR/full/docs/memory/STATE.md"
+          echo "CUSTOM_LESSON" >> "$WORK_DIR/full/docs/memory/LESSONS.md"
           ./scripts/setup.sh init "$WORK_DIR/full" --target all >/dev/null
           grep -q "CUSTOM_AGENTS" "$WORK_DIR/full/AGENTS.md"
           grep -q "CUSTOM_CLAUDE" "$WORK_DIR/full/CLAUDE.md"
+          grep -q "CUSTOM_STATE" "$WORK_DIR/full/docs/memory/STATE.md"
+          grep -q "CUSTOM_LESSON" "$WORK_DIR/full/docs/memory/LESSONS.md"
 
-          # 3. Manifest cleanup when switching full -> guardrails while preserving custom skills
+          # 3. Doctor detects placeholders on fresh project and passes cleanly
+          DOCTOR_OUT="$(./scripts/setup.sh doctor "$WORK_DIR/full")"
+          printf '%s\n' "$DOCTOR_OUT" | grep -q "template placeholders"
+
+          # 4. Manifest cleanup when switching full -> guardrails while preserving custom skills
           mkdir -p "$WORK_DIR/full/.agents/skills/my-custom-skill"
           echo "custom" > "$WORK_DIR/full/.agents/skills/my-custom-skill/SKILL.md"
           ./scripts/setup.sh init "$WORK_DIR/full" --profile guardrails --target all
@@ -84,7 +101,7 @@ jobs:
           test -f "$WORK_DIR/full/.agents/skills/my-custom-skill/SKILL.md"
           test -L "$WORK_DIR/full/.claude/skills"
 
-          # 4. Guardrails profile on clean project (0 skills, no .claude/skills symlink)
+          # 5. Guardrails profile on clean project (0 skills, no .claude/skills symlink)
           mkdir -p "$WORK_DIR/guardrails"
           ./scripts/setup.sh init "$WORK_DIR/guardrails" --profile guardrails --target all
           test ! -e "$WORK_DIR/guardrails/.agents/skills"
@@ -92,15 +109,34 @@ jobs:
           test -f "$WORK_DIR/guardrails/.claude/rules/security-guardrails.md"
           test -f "$WORK_DIR/guardrails/.cursor/rules/ui-rules.mdc"
 
-          # 5. Selective --skills override
+          # 6. Selective --skills override + --with-hooks
           mkdir -p "$WORK_DIR/selective"
-          ./scripts/setup.sh init "$WORK_DIR/selective" --profile guardrails --skills audit-skill,02-audit-security --target all
+          ./scripts/setup.sh init "$WORK_DIR/selective" --profile guardrails --skills audit-skill,wrap-up --target all --with-hooks
           test "$(ls -1 "$WORK_DIR/selective/.agents/skills" | wc -l | tr -d ' ')" -eq 2
           test -f "$WORK_DIR/selective/.agents/skills/audit-skill/SKILL.md"
-          test -f "$WORK_DIR/selective/.agents/skills/02-audit-security/SKILL.md"
+          test -f "$WORK_DIR/selective/.agents/skills/wrap-up/SKILL.md"
+          test -x "$WORK_DIR/selective/.agents/hooks/pre-tool-guard.sh"
+          test -f "$WORK_DIR/selective/.claude/settings.hooks.example.json"
           test -L "$WORK_DIR/selective/.claude/skills"
 
-          # 6. Isolated global --claude --rules-only
+          # 7. Runtime guardrail functional tests (block dangerous, allow safe)
+          GUARD="$WORK_DIR/selective/.agents/hooks/pre-tool-guard.sh"
+          printf '{"command":"git status"}' | bash "$GUARD"
+          printf '{"command":"cat .env.example"}' | bash "$GUARD"
+          for dangerous in \
+            '{"command":"rm -rf /"}' \
+            '{"command":"git push --force origin main"}' \
+            '{"command":"git reset --hard HEAD~1"}' \
+            '{"command":"cat .env.local"}' \
+            '{"command":"psql -c \"DROP TABLE users;\""}'; do
+            set +e
+            printf '%s' "$dangerous" | bash "$GUARD" >/dev/null 2>&1
+            rc=$?
+            set -e
+            test "$rc" -eq 2
+          done
+
+          # 8. Isolated global --claude --rules-only
           mkdir -p "$WORK_DIR/home-rules-only"
           HOME="$WORK_DIR/home-rules-only" ./scripts/setup.sh global --claude --rules-only
           test ! -e "$WORK_DIR/home-rules-only/.gemini/AGENTS.md"
