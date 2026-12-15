@@ -5,7 +5,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 EXPECTED_RULES=6
-EXPECTED_SKILLS=13
+EXPECTED_SKILLS=17
+MAX_ALWAYS_ON_WORDS=1500
 MANIFEST_REL=".agents/.agentic-dev-kit-manifest"
 
 usage() {
@@ -17,35 +18,42 @@ Commands:
       Install global rules into ~/.gemini/ (and ~/.claude/rules/ if --claude is set)
       Use --rules-only to skip installing global-gemini/AGENTS.md (Golden Stack)
 
-  init <project-path> [--target standard|claude|cursor|all] [--profile full|guardrails] [--skills <list|all|none>]
-      Initialize or update a project with rules, skills, lefthook, and CI
+  init <project-path> [--target standard|claude|cursor|all] [--profile full|guardrails] [--skills <list|all|none>] [--with-hooks] [--dry-run]
+      Initialize or update a project with rules, skills, memory templates, lefthook, and CI
       Default target: standard | Default profile: full
 
       Targets:
         standard  Antigravity, Codex CLI, OpenCode, GitHub Copilot, Z.ai / ZCode
-                  (.agents/skills/, .agents/rules/, AGENTS.md, docs/DECISIONS.md, CI, lefthook)
+                  (.agents/skills/, .agents/rules/, AGENTS.md, docs/DECISIONS.md, docs/memory/, CI, lefthook)
         claude    Includes standard + CLAUDE.md, .claude/skills -> ../.agents/skills, .claude/rules/*.md
         cursor    Includes standard + .cursor/rules/*.mdc
         all       Applies standard + claude + cursor
 
       Profiles:
-        full        Installs all $EXPECTED_SKILLS skills + 3 project rules + templates/hooks/CI
-        guardrails  Installs 0 skills by default + 3 project rules + templates/hooks/CI
+        full        Installs all $EXPECTED_SKILLS skills + 3 project rules + memory/templates/hooks/CI
+        guardrails  Installs 0 skills by default + 3 project rules + memory/templates/hooks/CI
                     (Ideal for mature projects already using global skills like Superpowers/Ponytail)
 
-      Skills override:
+      Options:
         --skills <list|all|none>  Comma-separated skill names (e.g. --skills audit-skill,02-audit-security),
                                   'all', or 'none'
+        --with-hooks              Install opt-in runtime PreToolUse guardrail (.agents/hooks/pre-tool-guard.sh)
+        --dry-run                 Preview planned changes without modifying the target directory
+
+  doctor <project-path>
+      Diagnose an initialized project (missing kit files, unfilled placeholders, STATE.md cap, hooks, tools)
 
   check
-      Validate repository integrity (rules, skills, YAML syntax, docs, and no stray dirs)
+      Validate repository integrity (rules, always-on word budget, skills, YAML/JSON syntax, hooks, no stray dirs)
 
 Examples:
   ./scripts/setup.sh global
   ./scripts/setup.sh global --claude --rules-only
   ./scripts/setup.sh init ../my-saas --target all
+  ./scripts/setup.sh init ../my-saas --target all --with-hooks --dry-run
   ./scripts/setup.sh init ../mature-app --profile guardrails --target all
   ./scripts/setup.sh init ../mature-app --profile guardrails --skills audit-skill,02-audit-security --target all
+  ./scripts/setup.sh doctor ../my-saas
   ./scripts/setup.sh check
 EOF
 }
@@ -219,7 +227,7 @@ cleanup_stale_manifest_prefix() {
       "$prefix"*)
         if ! grep -Fxq "$entry" "$new_manifest"; then
           case "$entry" in
-            .agents/skills/*|.agents/rules/*|.claude/rules/*|.cursor/rules/*)
+            .agents/skills/*|.agents/rules/*|.agents/hooks/*|.claude/rules/*|.cursor/rules/*)
               if [ -e "$target/$entry" ] || [ -L "$target/$entry" ]; then
                 rm -rf "${target:?}/$entry"
                 echo "🧹 Removed stale kit item: $entry"
@@ -373,7 +381,7 @@ apply_standard_target() {
     exit 1
   fi
 
-  mkdir -p "$target/.agents/rules" "$target/.github/workflows" "$target/docs"
+  mkdir -p "$target/.agents/rules" "$target/.github/workflows" "$target/docs/memory" "$target/docs/sessions"
 
   local skill_count=0
   local skill_name
@@ -405,6 +413,9 @@ EOF
 
   copy_if_missing "$tpl/AGENTS.md" "$target/AGENTS.md" "AGENTS.md"
   copy_if_missing "$tpl/docs/DECISIONS.md" "$target/docs/DECISIONS.md" "docs/DECISIONS.md"
+  copy_if_missing "$tpl/docs/memory/STATE.md" "$target/docs/memory/STATE.md" "docs/memory/STATE.md"
+  copy_if_missing "$tpl/docs/memory/LESSONS.md" "$target/docs/memory/LESSONS.md" "docs/memory/LESSONS.md"
+  copy_if_missing "$tpl/docs/sessions/README.md" "$target/docs/sessions/README.md" "docs/sessions/README.md"
   copy_if_missing "$tpl/lefthook.yml" "$target/lefthook.yml" "lefthook.yml"
   if [ -f "$tpl/.github/dependabot.yml" ]; then
     copy_if_missing "$tpl/.github/dependabot.yml" "$target/.github/dependabot.yml" ".github/dependabot.yml"
@@ -412,6 +423,25 @@ EOF
   copy_if_missing "$tpl/.github/workflows/ci.yml" "$target/.github/workflows/ci.yml" ".github/workflows/ci.yml"
   if [ -f "$tpl/.github/workflows/security.yml" ]; then
     copy_if_missing "$tpl/.github/workflows/security.yml" "$target/.github/workflows/security.yml" ".github/workflows/security.yml"
+  fi
+}
+
+apply_hooks_target() {
+  local target="$1"
+  local harness_target="$2"
+  local new_manifest="$3"
+  local tpl="$REPO_ROOT/project-template"
+
+  mkdir -p "$target/.agents/hooks"
+  cp "$tpl/.agents/hooks/pre-tool-guard.sh" "$target/.agents/hooks/pre-tool-guard.sh"
+  chmod +x "$target/.agents/hooks/pre-tool-guard.sh"
+  printf '.agents/hooks/pre-tool-guard.sh\n' >> "$new_manifest"
+  echo "✅ Installed runtime guardrail hook: .agents/hooks/pre-tool-guard.sh"
+
+  if [ "$harness_target" = "claude" ] || [ "$harness_target" = "all" ]; then
+    mkdir -p "$target/.claude"
+    copy_if_missing "$tpl/.claude/settings.hooks.example.json" "$target/.claude/settings.hooks.example.json" ".claude/settings.hooks.example.json"
+    echo "ℹ️  To enable in Claude Code, merge .claude/settings.hooks.example.json into .claude/settings.json"
   fi
 }
 
@@ -493,6 +523,8 @@ cmd_init() {
   local profile="full"
   local skills_override=""
   local skills_explicit=0
+  local with_hooks=0
+  local dry_run=0
 
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -532,6 +564,14 @@ cmd_init() {
       --skills=*)
         skills_override="${1#--skills=}"
         skills_explicit=1
+        shift
+        ;;
+      --with-hooks)
+        with_hooks=1
+        shift
+        ;;
+      --dry-run)
+        dry_run=1
         shift
         ;;
       -h|--help)
@@ -590,6 +630,7 @@ cmd_init() {
 
   # Validate all explicitly requested skills exist before modifying target
   local skill_name
+  local selected_skill_count=0
   if [ -n "$selected_skills" ]; then
     while IFS= read -r skill_name; do
       [ -n "$skill_name" ] || continue
@@ -597,6 +638,7 @@ cmd_init() {
         echo "❌ Unknown skill '$skill_name' in --skills (not found under $REPO_ROOT/skills/)"
         exit 1
       fi
+      selected_skill_count=$((selected_skill_count + 1))
     done <<EOF
 $selected_skills
 EOF
@@ -604,6 +646,42 @@ EOF
 
   local target
   target="$(cd "$raw_target" && pwd)"
+
+  if [ "$dry_run" -eq 1 ]; then
+    echo "🔍 [DRY-RUN] Planned actions for $target (no files will be modified):"
+    echo "   - Profile: $profile | Target: $harness_target | Skills: $selected_skill_count | Runtime hooks: $with_hooks"
+    echo "   - Sync 3 project rules into .agents/rules/ and $selected_skill_count skills into .agents/skills/"
+    local tpl_file
+    for tpl_file in \
+      "AGENTS.md" \
+      "docs/DECISIONS.md" \
+      "docs/memory/STATE.md" \
+      "docs/memory/LESSONS.md" \
+      "docs/sessions/README.md" \
+      "lefthook.yml" \
+      ".github/dependabot.yml" \
+      ".github/workflows/ci.yml" \
+      ".github/workflows/security.yml"; do
+      if [ -f "$target/$tpl_file" ]; then
+        echo "   - Keep existing: $tpl_file"
+      else
+        echo "   - Create: $tpl_file"
+      fi
+    done
+    if [ "$harness_target" = "claude" ] || [ "$harness_target" = "all" ]; then
+      echo "   - Sync Claude Code bridge (CLAUDE.md, .claude/rules/*.md, .claude/skills symlink if skills installed)"
+    fi
+    if [ "$harness_target" = "cursor" ] || [ "$harness_target" = "all" ]; then
+      echo "   - Sync Cursor bridge (.cursor/rules/*.mdc)"
+    fi
+    if [ "$with_hooks" -eq 1 ]; then
+      echo "   - Install runtime guardrail hook: .agents/hooks/pre-tool-guard.sh"
+      if [ "$harness_target" = "claude" ] || [ "$harness_target" = "all" ]; then
+        echo "   - Create/keep: .claude/settings.hooks.example.json"
+      fi
+    fi
+    return 0
+  fi
 
   local old_manifest="$target/$MANIFEST_REL"
   local new_manifest_tmp
@@ -615,6 +693,13 @@ EOF
   cleanup_stale_manifest_prefix "$target" "$old_manifest" "$new_manifest_tmp" ".agents/rules/"
   if [ -d "$target/.agents/skills" ]; then
     rmdir "$target/.agents/skills" 2>/dev/null || true
+  fi
+
+  if [ "$with_hooks" -eq 1 ]; then
+    apply_hooks_target "$target" "$harness_target" "$new_manifest_tmp"
+    cleanup_stale_manifest_prefix "$target" "$old_manifest" "$new_manifest_tmp" ".agents/hooks/"
+  else
+    carry_over_manifest_prefix "$old_manifest" "$new_manifest_tmp" ".agents/hooks/"
   fi
 
   case "$harness_target" in
@@ -654,9 +739,101 @@ EOF
   check_tools
   echo ""
   echo "🚀 Next steps in $target (profile: $profile, target: $harness_target):"
-  echo "   1. Customize AGENTS.md, docs/DECISIONS.md, and .github/dependabot.yml"
-  echo "   2. Open your project in your coding agent (Antigravity, Claude Code, Codex CLI, OpenCode, Cursor, Copilot, or ZCode)"
-  echo "      and verify that the installed rules and skills are detected"
+  echo "   1. Run '/bootstrap-project' (or manually customize AGENTS.md, docs/DECISIONS.md, and .github/dependabot.yml)"
+  echo "   2. Verify setup anytime with: ./scripts/setup.sh doctor \"$target\""
+  echo "   3. Open your project in your coding agent and start with '/resume' or '/new-feature'"
+}
+
+cmd_doctor() {
+  local raw_target="${1:-}"
+  if [ -z "$raw_target" ] || [ ! -d "$raw_target" ]; then
+    echo "❌ Provide an existing project directory. Example: ./scripts/setup.sh doctor ../my-app"
+    exit 1
+  fi
+
+  local target
+  target="$(cd "$raw_target" && pwd)"
+  local errors=0
+  local warnings=0
+
+  echo "🩺 Diagnosing agentic-dev-kit setup in $target ..."
+
+  # 1. Core kit files
+  local req_file
+  for req_file in \
+    "AGENTS.md" \
+    "docs/DECISIONS.md" \
+    "docs/memory/STATE.md" \
+    "docs/memory/LESSONS.md" \
+    "lefthook.yml" \
+    "$MANIFEST_REL"; do
+    if [ -f "$target/$req_file" ]; then
+      echo "✅ Present: $req_file"
+    else
+      echo "❌ Missing: $req_file"
+      errors=1
+    fi
+  done
+
+  if [ -d "$target/.agents/rules" ] && [ -n "$(find "$target/.agents/rules" -maxdepth 1 -name '*.md' -print -quit 2>/dev/null)" ]; then
+    echo "✅ Project rules detected in .agents/rules/"
+  else
+    echo "❌ Missing project rules in .agents/rules/"
+    errors=1
+  fi
+
+  # 2. Check for unfilled template placeholders
+  if [ -f "$target/AGENTS.md" ] && grep -qE '\[PROJECT_NAME\]|\[e\.g\.,' "$target/AGENTS.md"; then
+    echo "⚠️  AGENTS.md still contains template placeholders — run '/bootstrap-project' to auto-fill it"
+    warnings=$((warnings + 1))
+  fi
+  if [ -f "$target/docs/DECISIONS.md" ] && grep -qE 'template example — replace me|\[e\.g\.,' "$target/docs/DECISIONS.md"; then
+    echo "⚠️  docs/DECISIONS.md still contains the template ADR-001 — customize it or run '/bootstrap-project'"
+    warnings=$((warnings + 1))
+  fi
+
+  # 3. Check working memory length cap (prevents context rot)
+  if [ -f "$target/docs/memory/STATE.md" ]; then
+    local state_lines
+    state_lines="$(wc -l < "$target/docs/memory/STATE.md" | tr -d ' ')"
+    if [ "$state_lines" -gt 120 ]; then
+      echo "⚠️  docs/memory/STATE.md has $state_lines lines (recommended cap: <= 100) — compact it via '/wrap-up'"
+      warnings=$((warnings + 1))
+    else
+      echo "✅ docs/memory/STATE.md size healthy ($state_lines lines)"
+    fi
+  fi
+
+  # 4. Check Git hooks activation
+  if [ -d "$target/.git" ]; then
+    if [ -f "$target/.git/hooks/pre-commit" ]; then
+      echo "✅ Git pre-commit hook active"
+    else
+      echo "⚠️  Git repository detected but pre-commit hook not installed — run 'lefthook install' in $target"
+      warnings=$((warnings + 1))
+    fi
+  else
+    echo "ℹ️  Not a Git repository yet (run 'git init && lefthook install' when ready)"
+  fi
+
+  # 5. Check Obsidian local hygiene if .obsidian exists
+  if [ -d "$target/.obsidian" ] || [ -d "$target/docs/.obsidian" ]; then
+    if [ ! -f "$target/.gitignore" ] || ! grep -q '\.obsidian' "$target/.gitignore"; then
+      echo "⚠️  Obsidian config detected but '.obsidian/' is not in .gitignore"
+      warnings=$((warnings + 1))
+    fi
+  fi
+
+  check_tools
+
+  if [ "$errors" -gt 0 ]; then
+    echo "❌ Doctor found blocking issues (re-run './scripts/setup.sh init \"$target\"' to repair)."
+    exit 1
+  elif [ "$warnings" -gt 0 ]; then
+    echo "⚠️  Doctor passed with $warnings warning(s)."
+  else
+    echo "✅ Project setup is healthy!"
+  fi
 }
 
 validate_yaml_file() {
@@ -673,6 +850,24 @@ validate_yaml_file() {
     return 0
   else
     echo "⚠️  No YAML parser found (ruby or python3+PyYAML) to validate: $yaml_file"
+    return 0
+  fi
+}
+
+validate_json_file() {
+  local json_file="$1"
+  if command -v ruby >/dev/null 2>&1; then
+    if ! ruby -EUTF-8 -rjson -e 'JSON.parse(File.read(ARGV[0], encoding: "UTF-8"))' "$json_file" >/dev/null 2>&1; then
+      return 1
+    fi
+    return 0
+  elif command -v python3 >/dev/null 2>&1; then
+    if ! python3 -c 'import sys, json; json.load(open(sys.argv[1], encoding="utf-8"))' "$json_file" >/dev/null 2>&1; then
+      return 1
+    fi
+    return 0
+  else
+    echo "⚠️  No JSON parser found (ruby or python3) to validate: $json_file"
     return 0
   fi
 }
@@ -734,6 +929,11 @@ cmd_check() {
     "project-template/AGENTS.md" \
     "project-template/lefthook.yml" \
     "project-template/docs/DECISIONS.md" \
+    "project-template/docs/memory/STATE.md" \
+    "project-template/docs/memory/LESSONS.md" \
+    "project-template/docs/sessions/README.md" \
+    "project-template/.agents/hooks/pre-tool-guard.sh" \
+    "project-template/.claude/settings.hooks.example.json" \
     "project-template/.github/dependabot.yml" \
     "project-template/.github/workflows/ci.yml" \
     "project-template/.github/workflows/security.yml" \
@@ -746,9 +946,10 @@ cmd_check() {
     fi
   done
 
-  # 2. Validate all rules (global + project)
-  local rule_file trigger_val desc_val globs_val glob_ok
+  # 2. Validate all rules (global + project) and cumulative always_on word budget
+  local rule_file trigger_val desc_val globs_val glob_ok file_words
   local rule_count=0
+  local always_on_words=0
   for rule_file in "$REPO_ROOT/global-gemini/config/rules/"*.md "$REPO_ROOT/project-template/.agents/rules/"*.md; do
     [ -f "$rule_file" ] || continue
     rule_count=$((rule_count + 1))
@@ -757,7 +958,11 @@ cmd_check() {
     globs_val="$(extract_fm_value "$rule_file" "globs")"
 
     case "$trigger_val" in
-      always_on|glob) ;;
+      always_on)
+        file_words="$(wc -w < "$rule_file" | tr -d ' ')"
+        always_on_words=$((always_on_words + file_words))
+        ;;
+      glob) ;;
       *)
         echo "❌ Invalid or missing 'trigger:' in $rule_file (got: '$trigger_val')"
         errors=1
@@ -804,6 +1009,11 @@ cmd_check() {
     fi
   done
 
+  if [ "$always_on_words" -gt "$MAX_ALWAYS_ON_WORDS" ]; then
+    echo "❌ Always-on rules word budget exceeded: $always_on_words words (max: $MAX_ALWAYS_ON_WORDS)"
+    errors=1
+  fi
+
   # 3. Validate all skills in root skills/*/SKILL.md
   local skill_file parent_dir declared_name skill_desc
   local skill_count=0
@@ -834,7 +1044,7 @@ cmd_check() {
     errors=1
   fi
 
-  # 5. YAML syntax validation for kit CI and project-template workflows/hooks
+  # 5. YAML, JSON & hook script syntax validation
   local yaml_rel
   for yaml_rel in \
     ".github/workflows/ci.yml" \
@@ -848,6 +1058,18 @@ cmd_check() {
       errors=1
     fi
   done
+
+  if [ -f "$REPO_ROOT/project-template/.claude/settings.hooks.example.json" ] && \
+     ! validate_json_file "$REPO_ROOT/project-template/.claude/settings.hooks.example.json"; then
+    echo "❌ Invalid JSON syntax: project-template/.claude/settings.hooks.example.json"
+    errors=1
+  fi
+
+  if [ -f "$REPO_ROOT/project-template/.agents/hooks/pre-tool-guard.sh" ] && \
+     ! bash -n "$REPO_ROOT/project-template/.agents/hooks/pre-tool-guard.sh"; then
+    echo "❌ Invalid Bash syntax: project-template/.agents/hooks/pre-tool-guard.sh"
+    errors=1
+  fi
 
   # 6. Stray directories / legacy path checks
   if [ -e "$REPO_ROOT/project-template/.agents/skills" ]; then
@@ -871,7 +1093,7 @@ cmd_check() {
   fi
 
   if [ "$errors" -eq 0 ]; then
-    echo "✅ Everything is 100% valid ($rule_count rules, $skill_count skills)!"
+    echo "✅ Everything is 100% valid ($rule_count rules, $always_on_words/$MAX_ALWAYS_ON_WORDS always-on words, $skill_count skills)!"
   else
     exit 1
   fi
@@ -885,6 +1107,10 @@ case "${1:-}" in
   init)
     shift
     cmd_init "$@"
+    ;;
+  doctor)
+    shift
+    cmd_doctor "$@"
     ;;
   check)
     cmd_check
