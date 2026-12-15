@@ -8,7 +8,7 @@
 
 ![agentic-dev-kit — Vibe Coding to Production](./docs/assets/hero-banner.jpg)
 
-A complete system of **6 permanent rules**, **13 agentic skills**, and **mechanical guardrails** (Git hooks + SHA-pinned CI + CVE scanning) to ship clean software with AI coding agents — turning *vibe-coded* prototypes into secure, fast, production-ready products.
+A complete system of **6 permanent rules**, **17 agentic skills**, **Obsidian-ready project memory**, and **mechanical guardrails** (multi-stack Git hooks + opt-in runtime hooks + SHA-pinned CI + CVE scanning) to ship clean software with AI coding agents — turning *vibe-coded* prototypes into secure, fast, production-ready products.
 
 ---
 
@@ -16,9 +16,9 @@ A complete system of **6 permanent rules**, **13 agentic skills**, and **mechani
 
 Isolated prompts are not enough: on long coding sessions, agents inevitably drift or forget constraints. **`agentic-dev-kit`** combines **3 complementary layers** from a **single source of truth**:
 
-1. **Permanent Rules (`AGENTS.md` + 6 `rules/`)**: Execution discipline, Git/PR hygiene, supply-chain & indirect prompt-injection safety, backend security guardrails, Golden Stack governance, and standing UI rules.
-2. **On-Demand Skills (`skills/*/SKILL.md`)**: Loaded only when invoked (`/<name>`), each enforcing a strict **Audit → Approved Plan → Implementation → Summary** lifecycle across IDEs and terminal CLIs.
-3. **Mechanical Guardrails (`lefthook.yml` + GitHub Actions + Dependabot)**: Hard secret blocking (`Gitleaks`), auto-detected lint/format (`Biome` / `ESLint` / `Ruff`), Conventional Commits validation, deterministic CVE scanning (`osv-scanner`), and commit-SHA-pinned CI actions.
+1. **Permanent Rules (`AGENTS.md` + 6 `rules/`)**: Execution discipline (cold-start context, 3-strike circuit breaker, factual verification), Git/PR hygiene, supply-chain & indirect prompt-injection safety, backend security guardrails, Golden Stack governance, and standing UI rules — with a CI-enforced word budget to prevent context rot.
+2. **On-Demand Skills (`skills/*/SKILL.md`) & Obsidian-Ready Memory (`docs/memory/`, `docs/sessions/`)**: Loaded only when invoked (`/<name>`), combining strict **Audit → Approved Plan → Implementation → Summary** workflows with persistent cross-session memory (`/resume`, `/wrap-up`), project auto-bootstrap (`/bootstrap-project`), and adversarial PR reviews (`/review-pr`).
+3. **Mechanical Guardrails (`lefthook.yml` + Runtime Hooks + GitHub Actions + Dependabot)**: Hard secret blocking (`Gitleaks`), multi-stack auto-detected lint/typecheck/test (`Biome`, `ESLint`, `Ruff`, `mypy`/`pytest`, `go`, `cargo`), opt-in `PreToolUse` runtime command guard (`--with-hooks`), Conventional Commits validation, deterministic CVE scanning (`osv-scanner`), and commit-SHA-pinned CI actions.
 
 ---
 
@@ -57,9 +57,13 @@ agentic-dev-kit/
 │   ├── dependabot.yml
 │   └── workflows/
 │       └── ci.yml
-├── skills/                               # Single canonical source of 13 Skills (npx skills compatible)
+├── skills/                               # Single canonical source of 17 Skills (npx skills compatible)
+│   ├── bootstrap-project/SKILL.md        # Auto-populate AGENTS.md & ADR-001
+│   ├── resume/SKILL.md                   # Cold-start session briefing (read-only)
+│   ├── wrap-up/SKILL.md                  # End-of-session report & memory distillation
 │   ├── new-feature/SKILL.md
 │   ├── debug-fix/SKILL.md
+│   ├── review-pr/SKILL.md                # Adversarial read-only code & PR review
 │   ├── ship-pr/SKILL.md
 │   ├── audit-skill/SKILL.md
 │   ├── 01-audit-arch/SKILL.md
@@ -75,26 +79,35 @@ agentic-dev-kit/
 │   ├── AGENTS.md                         # Dependency governance & Open-Source Golden Stack
 │   └── config/
 │       └── rules/
-│           ├── agent-discipline.md       # Execution discipline (always_on)
+│           ├── agent-discipline.md       # Execution discipline, cold-start & circuit breaker (always_on)
 │           ├── git-github.md             # Branches, Conventional Commits, PR rules (always_on)
 │           └── supply-chain-safety.md    # 3rd-party safety & anti-injection defense (always_on)
 ├── project-template/                     # Template deployed into each target project
 │   ├── AGENTS.md                         # Project identity card
-│   ├── lefthook.yml                      # Auto-adapting local Git hooks (Gitleaks, Biome/ESLint/Ruff)
+│   ├── lefthook.yml                      # Multi-stack local Git hooks (JS/TS, Python, Go, Rust)
 │   ├── docs/
-│   │   └── DECISIONS.md                  # Architecture Decision Records (ADR)
+│   │   ├── DECISIONS.md                  # Architecture Decision Records (ADR)
+│   │   ├── memory/
+│   │   │   ├── STATE.md                  # Obsidian-ready working memory (cap: ~100 lines)
+│   │   │   └── LESSONS.md                # Curated pitfalls & learned rules
+│   │   └── sessions/
+│   │       └── README.md                 # End-of-session report convention & template
 │   ├── .github/
 │   │   ├── dependabot.yml                # Weekly updates for SHA-pinned GitHub Actions (+ stack)
 │   │   └── workflows/
 │   │       ├── ci.yml                    # SHA-pinned CI (Gitleaks + Lint/Typecheck/Test/Build + Postgres template)
 │   │       └── security.yml              # Weekly & PR CVE scan via OSV-Scanner
+│   ├── .claude/
+│   │   └── settings.hooks.example.json   # Opt-in Claude Code PreToolUse runtime guardrail snippet
 │   └── .agents/
+│       ├── hooks/
+│       │   └── pre-tool-guard.sh         # Opt-in runtime command & .env guardrail (--with-hooks)
 │       └── rules/                        # 3 project-level permanent rules
 │           ├── code-conventions.md       # Strict typing, size limits & error hygiene (glob)
 │           ├── security-guardrails.md    # Always-on security, RLS & anti-IDOR rules (always_on)
 │           └── ui-rules.md               # Standing UI/a11y/4pt/OKLCH rules (glob)
 └── scripts/
-    └── setup.sh                          # Multi-harness setup (Bash 3.2 compatible, zero extra deps)
+    └── setup.sh                          # Multi-harness setup + doctor + check (Bash 3.2, zero extra deps)
 ```
 
 ---
@@ -123,7 +136,7 @@ Choose between **Quick Skills Install** (skills only) or **Full Agent OS Install
 
 ### Mode 1 — Quick Skills Install (`skills.sh`)
 
-Install all 13 skills directly into your coding agents from the root `skills/` directory:
+Install all 17 skills directly into your coding agents from the root `skills/` directory:
 
 ```bash
 npx skills add moussa-akabli/agentic-dev-kit
@@ -131,7 +144,7 @@ npx skills add moussa-akabli/agentic-dev-kit
 
 *(Note: verify your target version/source before running third-party skill installs — see [Supply-Chain Safety](#supply-chain-safety--third-party-skills)).*
 
-### Mode 2 — Full Agent OS Install (Skills + Rules + Lefthook + CI)
+### Mode 2 — Full Agent OS Install (Skills + Rules + Memory + Lefthook + CI)
 
 #### 1. Clone and verify kit integrity
 
@@ -155,18 +168,24 @@ Installs `global-gemini/AGENTS.md` and the **3 global rules** into `~/.gemini/` 
 
 #### 3. Initialize a project (new or already-equipped)
 
-Use `--target`, `--profile`, and `--skills` to match your exact setup:
+Use `--target`, `--profile`, `--skills`, `--with-hooks`, and `--dry-run` to match your exact setup:
 
 ```bash
-# A. New / Vibe-coded project: full kit (13 skills + 3 rules + hooks + CI + all harness bridges)
-./scripts/setup.sh init /path/to/new-project --target all
+# Preview changes safely before touching any files:
+./scripts/setup.sh init /path/to/project --target all --with-hooks --dry-run
+
+# A. New / Vibe-coded project: full kit (17 skills + 3 rules + memory + hooks + CI + all harness bridges)
+./scripts/setup.sh init /path/to/new-project --target all --with-hooks
 
 # B. Mature / Already-equipped project (already using Superpowers, Ponytail, Modern Web, etc.):
-#    Installs only guardrails (3 rules + DECISIONS.md + lefthook + CI + harness bridges, 0 skills)
+#    Installs only guardrails (3 rules + memory + DECISIONS.md + lefthook + CI + harness bridges, 0 skills)
 ./scripts/setup.sh init /path/to/mature-project --profile guardrails --target all
 
 # C. Guardrails + cherry-picked skills only:
-./scripts/setup.sh init /path/to/mature-project --profile guardrails --skills audit-skill,02-audit-security --target all
+./scripts/setup.sh init /path/to/mature-project --profile guardrails --skills audit-skill,wrap-up,resume,02-audit-security --target all
+
+# D. Diagnose any initialized project at any time:
+./scripts/setup.sh doctor /path/to/project
 ```
 
 Available options:
@@ -176,28 +195,34 @@ Available options:
   - `cursor` — `standard` + `.cursor/rules/*.mdc` (`alwaysApply` / `globs`)
   - `all` — `standard` + `claude` + `cursor`
 - `--profile`:
-  - `full` *(default)* — deploys all **13 skills** + 3 project rules + templates/hooks/CI
-  - `guardrails` — deploys **0 skills** by default (avoids skill collisions on existing setups) + 3 project rules + templates/hooks/CI
-- `--skills <list|all|none>`: comma-separated skill names (e.g. `audit-skill,02-audit-security`), `all`, or `none`.
+  - `full` *(default)* — deploys all **17 skills** + 3 project rules + memory/templates/hooks/CI
+  - `guardrails` — deploys **0 skills** by default (avoids skill collisions on existing setups) + 3 project rules + memory/templates/hooks/CI
+- `--skills <list|all|none>`: comma-separated skill names (e.g. `audit-skill,wrap-up,02-audit-security`), `all`, or `none`.
+- `--with-hooks`: installs the opt-in runtime guardrail `.agents/hooks/pre-tool-guard.sh` (and `.claude/settings.hooks.example.json` for Claude/all targets).
+- `--dry-run`: prints all planned operations without modifying the target directory.
 
 Next inside your project:
-1. Customize `AGENTS.md` (exact stack, commands, architecture, sensitive paths), `docs/DECISIONS.md`, and `.github/dependabot.yml` (uncomment `npm` or `pip` as needed).
-2. If your tests require a database, uncomment the `postgres:16-alpine` service & `db:migrate` block inside `.github/workflows/ci.yml`.
-3. If the project did not have `.git` yet during `init`, run `lefthook install` after `git init`.
-4. Open the project in your coding agent and verify the installed **Rules** and **Skills** are detected.
+1. Run `/bootstrap-project` (or manually customize `AGENTS.md`, `docs/DECISIONS.md`, and `.github/dependabot.yml`).
+2. Run `./scripts/setup.sh doctor /path/to/project` to verify zero leftover placeholders and active Git hooks.
+3. Start every session with `/resume` and close it cleanly with `/wrap-up`.
+4. *(Optional)* Open `docs/` as an **Obsidian Vault** to browse `[[DECISIONS]]`, `[[STATE]]`, `[[LESSONS]]`, and `docs/sessions/` visually (add `.obsidian/` and `AGENTS.local.md` to `.gitignore`).
 
 ---
 
-## Complete Catalog (13 Skills & 6 Rules)
+## Complete Catalog (17 Skills & 6 Rules)
 
-Every Skill enforces a strict **Audit → Approved Plan → Implementation → Summary** workflow (or **Verdict** for `/audit-skill`) with a mandatory stop gate before any write or install.
+Every Skill enforces a strict **Audit → Approved Plan → Implementation → Summary** workflow (or read-only **Briefing / Verdict**) with a mandatory stop gate before any write or install.
 
-### Daily Workflow & Supply-Chain Safety (4 Skills)
+### Session Continuity, Workflow & Supply-Chain Safety (8 Skills)
 
 | Skill | Command | Purpose |
 | :--- | :--- | :--- |
+| `bootstrap-project` | `/bootstrap-project` | Scan the repo and auto-populate `AGENTS.md` & `ADR-001` in `docs/DECISIONS.md` |
+| `resume` | `/resume` | Fast, read-only cold-start briefing from `STATE.md`, `DECISIONS.md`, `LESSONS.md`, and Git |
+| `wrap-up` | `/wrap-up` | Write a concise end-of-session report in `docs/sessions/` and distill into `STATE.md` / `LESSONS.md` |
 | `new-feature` | `/new-feature` | Scope a new feature cleanly (edge cases, server security, plan, tests, summary) |
 | `debug-fix` | `/debug-fix` | Resolve bugs through strict root-cause analysis and a failing regression test first |
+| `review-pr` | `/review-pr` | Adversarial read-only code review (bugs, IDOR, DB migrations/rollback, YAGNI, test gaps) |
 | `ship-pr` | `/ship-pr` | Audit diff hygiene, run checks, and prepare atomic Conventional Commits & PR draft |
 | `audit-skill` | `/audit-skill` | Read-only 8-vector security audit of any third-party skill or plugin before install |
 
@@ -224,18 +249,20 @@ Every Skill enforces a strict **Audit → Approved Plan → Implementation → S
 
 ## Mechanical Guardrails
 
-Good intentions are never enough; three automated layers physically catch mistakes and supply-chain issues:
+Good intentions are never enough; four automated layers physically catch mistakes and supply-chain issues:
 
 1. **Local Git Hooks (`project-template/lefthook.yml`)**:
-   - **`pre-commit`** *(parallel)*: Blocks leaked secrets via `gitleaks`; auto-detects and runs `Biome`, `ESLint` (warning-tolerant by default; `--max-warnings=0` optional), or `Ruff`.
+   - **`pre-commit`** *(parallel)*: Blocks leaked secrets via `gitleaks`; auto-detects and runs `Biome`, `ESLint`, `Ruff`, `gofmt`, or `cargo fmt --check`.
    - **`commit-msg`**: Enforces **Conventional Commits** (`feat(scope): ...`).
-   - **`pre-push`**: Blocks direct pushes to `main`/`master` by default (use `ALLOW_MAIN_PUSH=1 git push` for solo workflows without disabling `typecheck` & `test`) and runs auto-detected `typecheck` and `test`.
-2. **GitHub Actions CI (`project-template/.github/workflows/ci.yml` & `security.yml`)**:
+   - **`pre-push`**: Blocks direct pushes to `main`/`master` by default (use `ALLOW_MAIN_PUSH=1 git push` for solo workflows) and runs auto-detected `typecheck` and `test` across **JS/TS (`pnpm`/`npm`), Python (`uv`/`mypy`/`pyright`/`pytest`), Go (`go vet`/`go test`), and Rust (`cargo check`/`cargo test`)**.
+2. **Opt-In Runtime Guardrails (`--with-hooks`)**:
+   - **`.agents/hooks/pre-tool-guard.sh`** (compatible with Claude Code `PreToolUse` via `.claude/settings.hooks.example.json`): mechanically blocks destructive shell commands (`rm -rf /`, `git push --force`, `git reset --hard`, `git clean -fd`, `DROP TABLE/DATABASE`, `TRUNCATE TABLE`) and direct `.env*` secret reads while allowing `.env.example`.
+3. **GitHub Actions CI (`project-template/.github/workflows/ci.yml` & `security.yml`)**:
    - **`secrets-scan`**: Runs `gitleaks/gitleaks-action` across commit history.
    - **`quality-and-build`**: Runs `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `test`, and `build` on every PR and push to `main` (includes ready-to-uncomment `postgres:16-alpine`, `db:migrate`, `knip`, and Playwright E2E steps).
    - **`security.yml`**: Deterministic CVE scan via `google/osv-scanner-action` on PRs and weekly on Mondays (safely skipped if no lockfile exists yet).
    - **Full Commit-SHA Pinning**: Every third-party GitHub Action is pinned to its full commit SHA (Node 24 ready) to mitigate tag-hijacking attacks.
-3. **Dependabot (`project-template/.github/dependabot.yml`)**:
+4. **Dependabot (`project-template/.github/dependabot.yml`)**:
    - Automatically keeps pinned `github-actions` commit SHAs up to date weekly with zero AI token cost (with ready-to-uncomment configs for `npm` and `pip`).
 
 ---
@@ -250,9 +277,9 @@ Any third-party skill or MCP package inherits your developer permissions (shell,
 
 ## Recommended MCPs & Official Extensions
 
-### Recommended MCP Servers & `/learn` Loop
+### Recommended MCP Servers & Memory Loop
 - **MCP servers**: Pair this kit with trusted MCP servers such as **Context7** (up-to-date framework docs), **Chrome DevTools MCP** (or Playwright for DOM, console, network, and Core Web Vitals checks), and a Git/GitHub MCP.
-- **Continuous learning loop**: After resolving a bug via `/debug-fix` or confirming an architecture decision, use `/learn` (or append directly to `AGENTS.md` / `CLAUDE.md` / `docs/DECISIONS.md`) to turn recurring traps into permanent rules.
+- **Continuous learning loop**: At the end of every session, run `/wrap-up` to write a concise report in `docs/sessions/`, refresh `docs/memory/STATE.md`, and promote verified pitfalls to `docs/memory/LESSONS.md` or `docs/DECISIONS.md`.
 
 ### Official Extensions (Install Separately)
 
@@ -270,8 +297,9 @@ Do not vendor external plugins into this repo so you receive upstream updates cl
 
 ## Maintenance
 
-- **Update an existing project cleanly**: Re-run `./scripts/setup.sh init /path/to/project --target all` (plus `--profile` / `--skills` if customized). A local manifest (`.agents/.agentic-dev-kit-manifest`) cleanly removes any retired/renamed kit skills or rules while **never touching** custom user-created skills/rules, pre-existing non-symlink `.claude/skills/`, or customized project files (`AGENTS.md`, `CLAUDE.md`, `docs/DECISIONS.md`, `lefthook.yml`, `.github/dependabot.yml`, `.github/workflows/*.yml`).
-- **Validate the kit after edits**: Run `./scripts/setup.sh check` (verifies all required files, frontmatters across all 6 Rules and 13 Skills, `name:` ↔ folder alignment, YAML syntax for root & template CI/Dependabot/Lefthook, and absence of legacy/stray directories). Kit self-CI also runs these checks + E2E tests on Ubuntu and macOS (Bash 3.2) via `.github/workflows/ci.yml`.
+- **Update an existing project cleanly**: Re-run `./scripts/setup.sh init /path/to/project --target all` (plus `--profile` / `--skills` / `--with-hooks` if customized; preview first with `--dry-run`). A local manifest (`.agents/.agentic-dev-kit-manifest`) cleanly removes any retired/renamed kit skills or rules while **never touching** custom user-created skills/rules, pre-existing non-symlink `.claude/skills/`, or customized project files (`AGENTS.md`, `CLAUDE.md`, `docs/DECISIONS.md`, `docs/memory/*`, `docs/sessions/*`, `lefthook.yml`, `.github/dependabot.yml`, `.github/workflows/*.yml`).
+- **Diagnose a project**: Run `./scripts/setup.sh doctor /path/to/project` to verify kit files, detect unfilled placeholders, check `STATE.md` length cap, and validate Git hooks & local tools.
+- **Validate the kit after edits**: Run `./scripts/setup.sh check` (verifies all required files, frontmatters across all 6 Rules and 17 Skills, cumulative `always_on` word budget `<= 1500` words, `name:` ↔ folder alignment, YAML/JSON/Bash syntax, and absence of legacy/stray directories). Kit self-CI also runs these checks + E2E tests on Ubuntu and macOS (Bash 3.2) via `.github/workflows/ci.yml`.
 
 ---
 
@@ -282,4 +310,4 @@ Contributions (fixes, checklist refinements, additional linters/stacks in `lefth
 2. Verify `./scripts/setup.sh check` passes before opening your PR.
 
 Distributed under the **MIT License** — see [LICENSE](./LICENSE).
-*(Kit contents: **13 Skills** and **6 Rules**).*
+*(Kit contents: **17 Skills** and **6 Rules**).*
